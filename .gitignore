@@ -1,9 +1,11 @@
-# Byte-compiled / optimized / DLL files
-__pycache__/
-
-# Directories
-env/
-personal_economy/miscellaneous/
-
-# Files
 .DS_store
+__pycache__/
+env/
+.vscode/
+my_package.egg-info
+
+data/*
+!data/company_urls.txt
+!data/person1.xlsx
+!data/person2.xlsx
+
