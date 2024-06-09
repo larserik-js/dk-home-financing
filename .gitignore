@@ -1,6 +1,7 @@
-.DS_store
 __pycache__/
 env/
+.DS_store
+.env
 .vscode/
 my_package.egg-info
 
