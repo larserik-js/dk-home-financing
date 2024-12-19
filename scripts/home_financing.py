@@ -217,13 +217,51 @@ class NetInvestmentReturnsArtist:
 class TotalValues(PointSequence):
     def __init__(self, point_sequences):
         self._point_sequences = point_sequences
+        self._ts = self._calc_ts()
         self._values = self._calc_values()
     
-    def _calc_values(self):
-        values = np.zeros_like(self.ts)
+    def _calc_ts(self):
+        all_ts = np.array([])
         for point_sequence in self._point_sequences:
-            values += point_sequence.get_values()
-        return values
+            all_ts = np.union1d(all_ts, point_sequence.ts)
+        return all_ts
+
+    @staticmethod
+    def _set_neg_idx_vals_to_zero(inds, interpolated_values):
+        neg_inds = inds < 0
+        interpolated_values[neg_inds] = 0
+        return interpolated_values
+
+    def _calc_interpolated_values(self, points):
+        inds = np.searchsorted(
+            points.get_ts(), self._ts, side='right'
+        ) - 1
+        interpolated_values = points.get_values()[inds]
+        interpolated_values = self._set_neg_idx_vals_to_zero(
+            inds, interpolated_values
+        )
+        return interpolated_values
+
+    def _fill_forward(self, all_interpolated_values):
+        for i, points in enumerate(self._point_sequences):
+            interpolated_values = self._calc_interpolated_values(points)
+            all_interpolated_values[i] = interpolated_values
+        return all_interpolated_values
+
+    def _calc_all_interpolated_values(self):
+        all_interpolated_values = np.zeros(
+            (len(self._point_sequences), len(self._ts))
+        )
+        all_interpolated_values = self._fill_forward(all_interpolated_values)
+        return all_interpolated_values
+
+    def _calc_values(self):
+        all_interpolated_values = self._calc_all_interpolated_values()
+        total_values = all_interpolated_values.sum(axis=0)
+        return total_values
+
+    def get_ts(self):
+        return self._ts
 
     def get_values(self):
         return self._values
