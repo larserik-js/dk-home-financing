@@ -1,19 +1,26 @@
+from dataclasses import dataclass
+
 import matplotlib.pyplot as plt
 import numpy as np
 
 
+_HOME_PRICE = 1e7
+_INIT_CASH = 6e6 + 60000.00
+_LOAN_AMOUNT = 4e6
+
 _LOAN_DURATION = 30
-_HOME_APPRECIATION_RATE = 0.04
-_INVESTMENT_INTEREST_RATE = 0.07
-_LOAN_INTEREST_RATE = 0.035
-_INVESTMENT_TAX_RATE = 0.42
-_CAPITAL_TAX_RATE = 0.42
-_HOME_PRICE = 5e6
-_INIT_CASH = _HOME_PRICE
-_LOAN_TO_VALUE_RATIO = 0.5
+_HOME_APPRECIATION_RATE = 0.07
+_FINANCIAL_RETURN_RATE = 0.05
+_LOAN_INTEREST_RATE = 0.04
 
 
-class RealkreditLoanFees:
+@dataclass
+class _TaxRates:
+    capital: float = 0.42
+    stocks: float = 0.42
+
+
+class _RealkreditLoanFees:
     def __init__(self, nominal_loan_amount):
         self._nominal_loan_amount = nominal_loan_amount
         self._tinglysningsafgift = self._calc_tinglysningsafgift()
@@ -38,32 +45,36 @@ class RealkreditLoanFees:
         return kurssikring
 
     def _calc_tot_fees(self):
-        tot_fees = (
-            self._tinglysningsafgift + self._ekspeditionsgebyr + self._kurtage
-            + self._kurssikring + self._lawyer_fees
-        )
+        if not np.isclose(self._nominal_loan_amount, 0.0):
+            tot_fees = (
+                self._tinglysningsafgift + self._ekspeditionsgebyr +
+                self._kurtage + self._kurssikring + self._lawyer_fees
+            )
+        else:
+            tot_fees = 0.0
         return tot_fees
 
     def get_tot_fees(self):
         return self._tot_fees
 
 
-class RealkreditLoan:
+class _RealkreditLoan:
     def __init__(self):
-        self._nominal_loan_amount = _HOME_PRICE * _LOAN_TO_VALUE_RATIO
+        self._nominal_loan_amount = _LOAN_AMOUNT
+        self._loan_to_value_ratio = _LOAN_AMOUNT / _HOME_PRICE
         self._bidrag = self._calc_bidrag()
         self._kurstab = self._calc_kurstab()
         self._kursskaering = self._calc_kursskaering()
         self._expenses = self._calc_expenses()
         self._init_principal = self._calc_init_principal()
-        self._fees = RealkreditLoanFees(
+        self._fees = _RealkreditLoanFees(
             self._nominal_loan_amount
         ).get_tot_fees()
     
     def _calc_bidrag(self):
-        if _LOAN_TO_VALUE_RATIO < 0.40:
+        if self._loan_to_value_ratio < 0.40:
             bidrag = 0.0033
-        elif _LOAN_TO_VALUE_RATIO < 0.60:
+        elif self._loan_to_value_ratio < 0.60:
             bidrag = 0.008
         else:
             bidrag = 0.01
@@ -84,6 +95,9 @@ class RealkreditLoan:
     def _calc_init_principal(self):
         return self._nominal_loan_amount + self._expenses
 
+    def get_loan_to_value_ratio(self):
+        return self._loan_to_value_ratio
+
     def get_init_principal(self):
         return self._init_principal
     
@@ -94,7 +108,7 @@ class RealkreditLoan:
         return self._bidrag
 
 
-class AmortizedLoan:
+class _AmortizedLoan:
     def __init__(self, realkredit_loan):
         self._init_principal = realkredit_loan.get_init_principal()
         self._bidrag = realkredit_loan.get_bidrag()
@@ -143,7 +157,7 @@ class AmortizedLoan:
         return self._total_repayment
 
 
-class PointSequence:
+class _PointSequence:
     ts = np.linspace(0, _LOAN_DURATION, 1000)
 
     def __init__(self):
@@ -156,7 +170,7 @@ class PointSequence:
         return self._values
 
 
-class HomeValues(PointSequence):
+class _HomeValues(_PointSequence):
     def __init__(self):
         self._values = self._calc_values()
 
@@ -165,14 +179,14 @@ class HomeValues(PointSequence):
         return home_values
     
 
-class HomeValuesArtist:
+class _HomeValuesArtist:
     def __init__(self, points):
         self.label = 'Home value'
         self.color = 'blue'
         self.points = points
 
 
-class NetInvestmentValues(PointSequence):
+class _NetFinancialValues(_PointSequence):
     def __init__(self, init_val, yearly_investments):
         self._init_val = init_val
         self._yearly_investments = yearly_investments
@@ -182,18 +196,20 @@ class NetInvestmentValues(PointSequence):
 
     def _calc_gross_values(self):
         gross_returns = (
-            (1 / _INVESTMENT_INTEREST_RATE) * (
+            (1 / _FINANCIAL_RETURN_RATE) * (
                 (self._yearly_investments
-                + self._init_val * _INVESTMENT_INTEREST_RATE)
-                * np.exp(_INVESTMENT_INTEREST_RATE * self.ts)
+                + self._init_val * _FINANCIAL_RETURN_RATE)
+                * np.exp(_FINANCIAL_RETURN_RATE * self.ts)
                 - self._yearly_investments
             )
         )
         return gross_returns
     
     def _calc_taxes(self):
-        gross_returns = self._gross_values - (self._init_val + self._yearly_investments * self.ts)
-        taxes = _INVESTMENT_TAX_RATE * gross_returns
+        gross_returns = self._gross_values - (
+            self._init_val + self._yearly_investments * self.ts
+        )
+        taxes = _TaxRates.stocks * gross_returns
         return taxes
 
     def _calc_values(self):
@@ -201,14 +217,14 @@ class NetInvestmentValues(PointSequence):
         return net_values
 
 
-class NetInvestmentValuesArtist:
+class _NetFinancialValuesArtist:
     def __init__(self, points):
         self.label = 'Net investment values'
         self.color = 'red'
         self.points = points
 
 
-class TotalValues(PointSequence):
+class _TotalValues(_PointSequence):
     def __init__(self, point_sequences):
         self._point_sequences = point_sequences
         self._ts = self._calc_ts()
@@ -261,14 +277,14 @@ class TotalValues(PointSequence):
         return self._values
 
 
-class TotalValuesArtist:
+class _TotalValuesArtist:
     def __init__(self, points):
         self.label = 'Total values'
         self.color = 'k'
         self.points = points
 
 
-class LoanPayments(PointSequence):
+class _LoanPayments(_PointSequence):
     def __init__(self, amortized_loan):
         self._amortized_loan = amortized_loan
         self._values = self._calc_values()
@@ -280,14 +296,14 @@ class LoanPayments(PointSequence):
         return loan_payments
 
 
-class LoanPaymentsArtist:
+class _LoanPaymentsArtist:
     def __init__(self, points):
         self.label = 'Loan payments'
         self.color = 'orange'
         self.points = points
 
 
-class Rentefradrag(PointSequence):
+class _Rentefradrag(_PointSequence):
     def __init__(self, amortized_loan):
         self._amortized_loan = amortized_loan
         self._yearly = self._calc_yearly()
@@ -295,7 +311,7 @@ class Rentefradrag(PointSequence):
 
     def _calc_yearly(self):
         interest_amounts = self._amortized_loan.get_interest_amounts()
-        tot_rentefradrag = _CAPITAL_TAX_RATE * interest_amounts.sum()
+        tot_rentefradrag = _TaxRates.capital * interest_amounts.sum()
         yearly_rentefradrag = tot_rentefradrag / _LOAN_DURATION
         return yearly_rentefradrag
 
@@ -307,7 +323,7 @@ class Rentefradrag(PointSequence):
         return self._yearly
 
 
-class RentefradragArtist:
+class _RentefradragArtist:
     def __init__(self, points):
         self.label = 'Rentefradrag'
         self.color = 'brown'
@@ -342,81 +358,20 @@ def _plot_and_format(ax, artists):
     ax.legend()
 
 
-def _plot_without_loan(axs):
-    home_values = HomeValues()
-
-    realkredit_loan = RealkreditLoan()
-    amortized_loan = AmortizedLoan(realkredit_loan)
-    yearly_payment = amortized_loan.get_yearly_payment()
-    net_investment_returns = NetInvestmentValues(
-        init_val=0.0, yearly_investments=yearly_payment
-    )
-
-    point_sequences = [home_values, net_investment_returns]
-    total_values = TotalValues(point_sequences)
-
-    artists = [HomeValuesArtist(home_values),
-               NetInvestmentValuesArtist(net_investment_returns),
-               TotalValuesArtist(total_values)]
-
-    _plot_and_format(axs[0], artists)
-
-    print('Without loan:')
-    print(f'- Initial cash = {_INIT_CASH:.2f} DKK.')
-    print(f'- Home price = {_HOME_PRICE:.2f} DKK.')
-    print('- Buy the home with all of the cash.')
-    print(
-        f'- Invest the remaining {_INIT_CASH - _HOME_PRICE:.2f} DKK.'
-    )
-    print(
-        f'- Each year, invest the money corresponding to a yearly loan payment: '
-        f'{yearly_payment:.2f} DKK.'
-    )
-    print('')
-
-
-def _plot_with_loan(axs):
-    home_values = HomeValues()
-
-    realkredit_loan = RealkreditLoan()
-    amortized_loan = AmortizedLoan(realkredit_loan)
-    loan_payments = LoanPayments(amortized_loan)
-    rentefradrag = Rentefradrag(amortized_loan)
-
-    cash_after_loan = (
-        _INIT_CASH - (1 - _LOAN_TO_VALUE_RATIO) * _HOME_PRICE
-        - realkredit_loan.get_fees()
-    )
-
-    net_investment_returns = NetInvestmentValues(
-        init_val=cash_after_loan, yearly_investments=rentefradrag.get_yearly()
-    )
-    
-    point_sequences = [home_values,
-                       net_investment_returns,
-                       loan_payments]
-    total_values = TotalValues(point_sequences)
-
-    artists = [HomeValuesArtist(home_values),
-               NetInvestmentValuesArtist(net_investment_returns),
-               LoanPaymentsArtist(loan_payments),
-               TotalValuesArtist(total_values)]
-
-    _plot_and_format(axs[1], artists)
-
-    print('With loan:')
+def _print_info(realkredit_loan, down_payment, cash_after_loan, amortized_loan,
+                rentefradrag):
     print(f'- Initial cash = {_INIT_CASH:.2f} DKK.')
     print(f'- Home price = {_HOME_PRICE:.2f} DKK.')
     print(
         f'- Take a loan of {realkredit_loan.get_init_principal():.2f} DKK, '
-        + f'corresponding to {_LOAN_TO_VALUE_RATIO * 100:.0f}% of the price, '
-        + 'kurstab and kursskæring included.'
+        + 'corresponding to '
+        + f'{realkredit_loan.get_loan_to_value_ratio() * 100:.0f}% '
+        + 'of the price, kurstab and kursskæring included.'
     )
     print(f'- Pay {realkredit_loan.get_fees():.2f} DKK in loan fees.')
     print(
         '- Buy the home with the borrowed money, '
-        + f'and {(1 - _LOAN_TO_VALUE_RATIO) * _HOME_PRICE:.2f} DKK '
-        + 'as down payment.'
+        + f'and {down_payment:.2f} DKK as down payment.'
     )
     print(f'- Invest the remaining {cash_after_loan:.2f} DKK.')
     print(
@@ -429,14 +384,45 @@ def _plot_with_loan(axs):
     )
 
 
-def main():
-    fig, axs = plt.subplots(2, figsize=(6, 8))
-    _plot_without_loan(axs)
-    _plot_with_loan(axs)
+def _calc_and_plot(ax):
+    home_values = _HomeValues()
+
+    realkredit_loan = _RealkreditLoan()
+    amortized_loan = _AmortizedLoan(realkredit_loan)
+    loan_payments = _LoanPayments(amortized_loan)
+    rentefradrag = _Rentefradrag(amortized_loan)
+
+    down_payment = _HOME_PRICE - _LOAN_AMOUNT
+    cash_after_loan = _INIT_CASH - down_payment - realkredit_loan.get_fees()
+
+    net_investment_returns = _NetFinancialValues(
+        init_val=cash_after_loan, yearly_investments=rentefradrag.get_yearly()
+    )
+    
+    point_sequences = [home_values,
+                       net_investment_returns,
+                       loan_payments]
+    total_values = _TotalValues(point_sequences)
+
+    artists = [_HomeValuesArtist(home_values),
+               _NetFinancialValuesArtist(net_investment_returns),
+               _LoanPaymentsArtist(loan_payments),
+               _TotalValuesArtist(total_values)]
+
+    _plot_and_format(ax, artists)
+    _print_info(
+        realkredit_loan, down_payment, cash_after_loan, amortized_loan,
+        rentefradrag
+    )
+
+
+def _main():
+    fig, ax = plt.subplots(1, figsize=(8, 6))
+    _calc_and_plot(ax)
 
     plt.tight_layout()
     plt.show()
 
 
 if __name__ == '__main__':
-    main()
+    _main()
