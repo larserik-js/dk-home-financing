@@ -1,5 +1,6 @@
 import argparse
 from dataclasses import dataclass
+import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -14,6 +15,14 @@ def _get_params():
         type=float,
         default=1e7,
         help='The home price.'
+    )
+
+    parser.add_argument(
+        '--b',
+        dest='init_cash',
+        type=float,
+        default=5100000.00,
+        help='Initial cash.'
     )
 
     parser.add_argument(
@@ -38,14 +47,6 @@ def _get_params():
         type=float,
         default=0.04,
         help='The loan interest rate.'
-    )
-
-    parser.add_argument(
-        '--b',
-        dest='init_cash',
-        type=float,
-        default=5068081.25,
-        help='Initial cash.'
     )
 
     parser.add_argument(
@@ -396,6 +397,88 @@ class _RentefradragArtist:
         self.points = points
 
 
+def _calc_cash_after_loan(init_cash, down_payment, realkredit_loan):
+    cash_after_loan = (
+        init_cash - down_payment - realkredit_loan.get_fees()
+    )
+    if cash_after_loan < 0.0:
+        print(f'Init cash insufficient ({cash_after_loan} DKK)')
+        sys.exit()
+    return cash_after_loan
+
+
+def _calc_output(params):
+    home_values = _HomeValues(
+        params['loan_duration'], params['home_price'],
+        params['home_appreciation_rate']
+    )
+    realkredit_loan = _RealkreditLoan(
+        params['loan_amount'], params['home_price']
+    )
+    amortized_loan = _AmortizedLoan(
+        realkredit_loan, params['loan_duration'], params['loan_interest_rate']
+    )
+    loan_payments = _LoanPayments(params['loan_duration'], amortized_loan)
+    rentefradrag = _Rentefradrag(params['loan_duration'], amortized_loan)
+
+    down_payment = params['home_price'] - params['loan_amount']
+    cash_after_loan = _calc_cash_after_loan(
+        params['init_cash'], down_payment, realkredit_loan
+    )
+
+    net_investment_returns = _NetFinancialValues(
+        init_val=cash_after_loan,
+        financial_return_rate=params['financial_return_rate'],
+        yearly_investments=rentefradrag.get_yearly(),
+        n_years=params['loan_duration']
+    )
+
+    output = {
+        'home_values': home_values,
+        'realkredit_loan': realkredit_loan,
+        'amortized_loan': amortized_loan,
+        'loan_payments': loan_payments,
+        'rentefradrag': rentefradrag,
+        'down_payment': down_payment,
+        'cash_after_loan': cash_after_loan,
+        'net_investment_returns': net_investment_returns
+    }
+
+    return output
+
+
+def _print_info(params, output):
+    print(f'- Initial cash = {params['init_cash']:.2f} DKK.')
+    print(f'- Home price = {params['home_price']:.2f} DKK.')
+
+    init_principal = output['realkredit_loan'].get_init_principal()
+    loan_to_value_ratio_pct = (
+        output['realkredit_loan'].get_loan_to_value_ratio() * 100.0
+    )
+    realkredit_loan_fees = output['realkredit_loan'].get_fees()
+    print(
+        f'- Take a loan of {init_principal:.2f} DKK, '
+        + f'corresponding to {loan_to_value_ratio_pct:.0f}% '
+        + 'of the price, kurstab and kursskæring included.'
+    )
+    print(f'- Pay {realkredit_loan_fees:.2f} DKK in loan fees.')
+    print(
+        '- Buy the home with the borrowed money, '
+        + f'and {output['down_payment']:.2f} DKK as down payment.'
+    )
+    print(f'- Invest the remaining {output['cash_after_loan']:.2f} DKK.')
+    print(
+        '- Each year, pay back '
+        + f'{output['amortized_loan'].get_yearly_payment():.2f} DKK, '
+        + f'of which {output['rentefradrag'].get_yearly():.2f} DKK is '
+        + 'tax deductible.'
+    )
+    print(
+        f'- Each year, invest the money deducted from the loan payment '
+        f'({output['rentefradrag'].get_yearly():.2f} DKK).'
+    )
+
+
 def _plot_and_annotate(ax, artist):
     points = artist.points
     ts = points.get_ts()
@@ -422,85 +505,33 @@ def _plot_and_format(ax, artists):
     ax.set_xlabel('Years')
     ax.set_ylabel('Amount (DKK)')
     ax.legend()
+    plt.tight_layout()
 
 
-def _print_info(params, realkredit_loan, down_payment, cash_after_loan,
-                amortized_loan, rentefradrag):
-    print(f'- Initial cash = {params['init_cash']:.2f} DKK.')
-    print(f'- Home price = {params['home_price']:.2f} DKK.')
-    print(
-        f'- Take a loan of {realkredit_loan.get_init_principal():.2f} DKK, '
-        + 'corresponding to '
-        + f'{realkredit_loan.get_loan_to_value_ratio() * 100:.0f}% '
-        + 'of the price, kurstab and kursskæring included.'
-    )
-    print(f'- Pay {realkredit_loan.get_fees():.2f} DKK in loan fees.')
-    print(
-        '- Buy the home with the borrowed money, '
-        + f'and {down_payment:.2f} DKK as down payment.'
-    )
-    print(f'- Invest the remaining {cash_after_loan:.2f} DKK.')
-    print(
-        f'- Each year, pay back {amortized_loan.get_yearly_payment():.2f} DKK, '
-        f'of which {rentefradrag.get_yearly():.2f} DKK is tax deductible.'
-    )
-    print(
-        f'- Each year, invest the money deducted from the loan payment '
-        f'({rentefradrag.get_yearly():.2f} DKK).'
-    )
-
-
-def _calc_and_plot(params, ax):
-    home_values = _HomeValues(
-        params['loan_duration'], params['home_price'],
-        params['home_appreciation_rate']
-    )
-    realkredit_loan = _RealkreditLoan(
-        params['loan_amount'], params['home_price']
-    )
-    amortized_loan = _AmortizedLoan(
-        realkredit_loan, params['loan_duration'], params['loan_interest_rate']
-    )
-    loan_payments = _LoanPayments(params['loan_duration'], amortized_loan)
-    rentefradrag = _Rentefradrag(params['loan_duration'], amortized_loan)
-
-    down_payment = params['home_price'] - params['loan_amount']
-    cash_after_loan = (
-        params['init_cash'] - down_payment - realkredit_loan.get_fees()
-    )
-
-    net_investment_returns = _NetFinancialValues(
-        init_val=cash_after_loan,
-        financial_return_rate=params['financial_return_rate'],
-        yearly_investments=rentefradrag.get_yearly(),
-        n_years=params['loan_duration']
-    )
-    
-    point_sequences = [home_values,
-                       net_investment_returns,
-                       loan_payments]
+def _plot(params, output):
+    fig, ax = plt.subplots(1, figsize=(8, 6))
+    point_sequences = [output['home_values'],
+                       output['net_investment_returns'],
+                       output['loan_payments']]
     total_values = _TotalValues(params['loan_duration'], point_sequences)
 
-    artists = [_HomeValuesArtist(home_values),
-               _NetFinancialValuesArtist(net_investment_returns),
-               _LoanPaymentsArtist(loan_payments),
+    artists = [_HomeValuesArtist(output['home_values']),
+               _NetFinancialValuesArtist(output['net_investment_returns']),
+               _LoanPaymentsArtist(output['loan_payments']),
                _TotalValuesArtist(total_values)]
 
     _plot_and_format(ax, artists)
-    _print_info(
-        params, realkredit_loan, down_payment, cash_after_loan, amortized_loan,
-        rentefradrag
-    )
+    plt.show()
 
 
 def _main():
     params = _get_params()
 
-    fig, ax = plt.subplots(1, figsize=(8, 6))
-    _calc_and_plot(params, ax)
+    output = _calc_output(params)
 
-    plt.tight_layout()
-    plt.show()
+    _print_info(params, output)
+
+    _plot(params, output)
 
 
 if __name__ == '__main__':
