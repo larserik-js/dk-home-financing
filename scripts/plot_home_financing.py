@@ -63,6 +63,13 @@ def _get_params():
         default=0.07,
         help='The financial return rate.'
     )
+
+    parser.add_argument('--v',
+                        dest='verbose',
+                        action='store_true',
+                        help='Print detailed information.'
+    )
+
     args = parser.parse_args()
     args = vars(args)
     return args
@@ -181,7 +188,8 @@ def _main():
 
     output = home_financing.calc_output(params)
 
-    _print_info(params, output)
+    if params['verbose']:
+        _print_info(params, output)
 
     _plot(output)
 
