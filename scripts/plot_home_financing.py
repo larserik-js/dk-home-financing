@@ -130,9 +130,13 @@ def _print_info(params, output):
         + f'and {output['down_payment']:.2f} DKK as down payment.'
     )
     print(f'- Invest the remaining {output['cash_after_loan']:.2f} DKK.')
+    payment_schedule = output['amortized_loan'].get_payment_schedule()
+    monthly_payment = (
+        payment_schedule['principal_values'][0] +
+        payment_schedule['interest_values'][0]
+    )
     print(
-        '- Each year, pay back '
-        + f'{output['amortized_loan'].get_yearly_payment():.2f} DKK, '
+        f'- Each month, pay back {monthly_payment:.2f} DKK, '
         + f'of which {output['rentefradrag'].get_yearly():.2f} DKK is '
         + 'tax deductible.'
     )
@@ -176,7 +180,7 @@ def _plot(output):
 
     artists = [_HomeValuesArtist(output['home_values']),
                _NetFinancialValuesArtist(output['net_investment_returns']),
-               _LoanPaymentsArtist(output['loan_payments']),
+               _LoanPaymentsArtist(output['amortized_loan']),
                _TotalValuesArtist(output['total_values'])]
 
     _plot_and_format(ax, artists)

@@ -99,53 +99,73 @@ class _RealkreditLoan:
 
 
 class _AmortizedLoan:
-    def __init__(self, realkredit_loan, loan_duration, loan_interest_rate):
+    def __init__(self, init_principal, bidrag, loan_interest_rate,
+                 loan_duration):
+        self._init_principal = init_principal
+        self._bidrag = bidrag
         self._loan_interest_rate = loan_interest_rate
-        self._init_principal = realkredit_loan.get_init_principal()
-        self._bidrag = realkredit_loan.get_bidrag()
-        self._tot_interest_rate = self._calc_tot_interest_rate()
-        self._months_per_year = 12
-        self._total_months = loan_duration * self._months_per_year
+        self._loan_duration = loan_duration
+        self._monthly_interest_rate = self._calc_monthly_interest_rate()
+        self._total_months = loan_duration * 12
         self._monthly_payment = self._calc_monthly_payment()
-        self._principal_amounts = np.empty(self._total_months)
-        self._interest_amounts = np.empty(self._total_months)
-        self._calc_payment_parts()
-        self._yearly_payment = self._months_per_year * self._monthly_payment
-        self._total_repayment = self._yearly_payment * loan_duration
-    
-    def _calc_tot_interest_rate(self):
-        tot_interest_rate = self._loan_interest_rate + self._bidrag
-        return tot_interest_rate
+        self._ts = self._calc_ts()
+        self._payment_schedule = self._calc_payment_schedule()
+        self._values = self._calc_values()
+
+    def _calc_eff_interest_rate(self):
+        eff_interest_rate = self._loan_interest_rate + self._bidrag
+        return eff_interest_rate
+
+    def _calc_monthly_interest_rate(self):
+        eff_interest_rate = self._calc_eff_interest_rate()
+        monthly_interest_rate = eff_interest_rate / 12
+        return monthly_interest_rate
 
     def _calc_monthly_payment(self):
-        monthly_rate = self._tot_interest_rate / self._months_per_year
         monthly_payment = self._init_principal * (
-            (monthly_rate * (1 + monthly_rate) ** self._total_months)
-            / ((1 + monthly_rate) ** self._total_months - 1)
+            (self._monthly_interest_rate *
+             (1 + self._monthly_interest_rate)**self._total_months)
+            / ((1 + self._monthly_interest_rate)** self._total_months - 1)
         )
         return monthly_payment
-    
-    def _calc_payment_parts(self):
-        monthly_rate = self._tot_interest_rate / self._months_per_year
+
+    def _calc_payment_schedule(self):
+        principal_values = np.empty(self._total_months)
+        interest_values = np.empty(self._total_months)
+
         remaining_principal = self._init_principal
 
         for month in range(self._total_months):
-            interest = remaining_principal * monthly_rate
+            interest = remaining_principal * self._monthly_interest_rate
             principal = self._monthly_payment - interest
 
-            self._principal_amounts[month] = principal
-            self._interest_amounts[month] = interest
+            principal_values[month] = principal
+            interest_values[month] = interest
 
             remaining_principal -= principal
 
-    def get_interest_amounts(self):
-        return self._interest_amounts
+        payment_schedule = {
+            'principal_values': principal_values,
+            'interest_values': interest_values
+        }
 
-    def get_yearly_payment(self):
-        return self._yearly_payment
+        return payment_schedule
+
+    def _calc_ts(self):
+        ts = np.linspace(0.0, self._loan_duration, self._total_months + 1)
+        return ts
     
-    def get_total_repayment(self):
-        return self._total_repayment
+    def _calc_values(self):
+        return -self._ts * 12 * self._monthly_payment
+
+    def get_payment_schedule(self):
+        return self._payment_schedule
+
+    def get_ts(self):
+        return self._ts
+    
+    def get_values(self):
+        return self._values
 
 
 class _PointSequence:
@@ -218,7 +238,7 @@ class _TotalValues(_PointSequence):
     def _calc_ts(self):
         all_ts = np.array([])
         for point_sequence in self._point_sequences:
-            all_ts = np.union1d(all_ts, point_sequence._ts)
+            all_ts = np.union1d(all_ts, point_sequence.get_ts())
         return all_ts
 
     @staticmethod
@@ -262,30 +282,16 @@ class _TotalValues(_PointSequence):
         return self._values
 
 
-class _LoanPayments(_PointSequence):
-    def __init__(self, loan_duration, amortized_loan):
-        super().__init__(loan_duration)
-        self._amortized_loan = amortized_loan
-        self._values = self._calc_values()
-
-    def _calc_values(self):
-        yearly_loan_payment = self._amortized_loan.get_yearly_payment()
-        loan_payments = yearly_loan_payment * self._ts
-        loan_payments -= loan_payments[-1]
-        return loan_payments
-
-
 class _Rentefradrag(_PointSequence):
-    def __init__(self, loan_duration, amortized_loan):
+    def __init__(self, loan_duration, total_interest):
         super().__init__(loan_duration)
         self._loan_duration = loan_duration
-        self._amortized_loan = amortized_loan
+        self._total_interest = total_interest
         self._yearly = self._calc_yearly()
         self._values = self._calc_values()
 
     def _calc_yearly(self):
-        interest_amounts = self._amortized_loan.get_interest_amounts()
-        tot_rentefradrag = _TaxRates.capital * interest_amounts.sum()
+        tot_rentefradrag = _TaxRates.capital * self._total_interest
         yearly_rentefradrag = tot_rentefradrag / self._loan_duration
         return yearly_rentefradrag
 
@@ -316,10 +322,14 @@ def calc_output(params):
         params['loan_amount'], params['home_price']
     )
     amortized_loan = _AmortizedLoan(
-        realkredit_loan, params['loan_duration'], params['loan_interest_rate']
+        realkredit_loan.get_init_principal(), realkredit_loan.get_bidrag(),
+        params['loan_interest_rate'], params['loan_duration']
     )
-    loan_payments = _LoanPayments(params['loan_duration'], amortized_loan)
-    rentefradrag = _Rentefradrag(params['loan_duration'], amortized_loan)
+
+    total_interest = (
+        amortized_loan.get_payment_schedule()['interest_values'].sum()
+    )
+    rentefradrag = _Rentefradrag(params['loan_duration'], total_interest)
 
     down_payment = params['home_price'] - params['loan_amount']
     cash_after_loan = _calc_cash_after_loan(
@@ -333,14 +343,13 @@ def calc_output(params):
         n_years=params['loan_duration']
     )
 
-    point_sequences = [home_values, net_investment_returns, loan_payments]
+    point_sequences = [home_values, net_investment_returns, amortized_loan]
     total_values = _TotalValues(params['loan_duration'], point_sequences)
 
     output = {
         'home_values': home_values,
         'realkredit_loan': realkredit_loan,
         'amortized_loan': amortized_loan,
-        'loan_payments': loan_payments,
         'rentefradrag': rentefradrag,
         'down_payment': down_payment,
         'cash_after_loan': cash_after_loan,
