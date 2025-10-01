@@ -1,3 +1,4 @@
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 import sys
 
@@ -98,9 +99,46 @@ class _RealkreditLoan:
         return self._bidrag
 
 
-class _AmortizedLoan:
+class _PointSequence(ABC):
+    @abstractmethod
+    def _calc_values(self):
+        pass
+
+    def get_ts(self):
+        return self._ts
+
+    def get_values(self):
+        return self._values
+
+
+class _ContinuousSequence(_PointSequence):
+    def __init__(self, n_years):
+        self._ts = np.linspace(0, n_years, 1000)
+
+
+class _MonthlySequence(_PointSequence):
+    def __init__(self, n_years):
+        self._ts = np.linspace(0.0, n_years, 12 * n_years + 1)
+
+
+class _HomeValues(_ContinuousSequence):
+    def __init__(self, n_years, home_price, home_appreciation_rate):
+        super().__init__(n_years)
+        self._home_price = home_price
+        self._home_appreciation_rate = home_appreciation_rate
+        self._values = self._calc_values()
+
+    def _calc_values(self):
+        home_values = self._home_price * np.exp(
+            self._home_appreciation_rate * self._ts
+        )
+        return home_values
+
+
+class _AmortizedLoan(_MonthlySequence):
     def __init__(self, init_principal, bidrag, loan_interest_rate,
                  loan_duration):
+        super().__init__(loan_duration)
         self._init_principal = init_principal
         self._bidrag = bidrag
         self._loan_interest_rate = loan_interest_rate
@@ -108,7 +146,6 @@ class _AmortizedLoan:
         self._monthly_interest_rate = self._calc_monthly_interest_rate()
         self._total_months = loan_duration * 12
         self._monthly_payment = self._calc_monthly_payment()
-        self._ts = self._calc_ts()
         self._payment_schedule = self._calc_payment_schedule()
         self._values = self._calc_values()
 
@@ -150,10 +187,6 @@ class _AmortizedLoan:
         }
 
         return payment_schedule
-
-    def _calc_ts(self):
-        ts = np.linspace(0.0, self._loan_duration, self._total_months + 1)
-        return ts
     
     def _calc_values(self):
         return -self._ts * 12 * self._monthly_payment
@@ -161,40 +194,39 @@ class _AmortizedLoan:
     def get_payment_schedule(self):
         return self._payment_schedule
 
-    def get_ts(self):
-        return self._ts
-    
-    def get_values(self):
-        return self._values
 
-
-class _PointSequence:
-    def __init__(self, n_years):
-        self._ts = np.linspace(0, n_years, 1000)
-        self._values = None
-
-    def get_ts(self):
-        return self._ts
-
-    def get_values(self):
-        return self._values
-
-
-class _HomeValues(_PointSequence):
-    def __init__(self, n_years, home_price, home_appreciation_rate):
-        super().__init__(n_years)
-        self._home_price = home_price
-        self._home_appreciation_rate = home_appreciation_rate
+class _Rentefradrag(_ContinuousSequence):
+    def __init__(self, loan_duration, total_interest):
+        super().__init__(loan_duration)
+        self._loan_duration = loan_duration
+        self._total_interest = total_interest
+        self._yearly = self._calc_yearly()
         self._values = self._calc_values()
 
-    def _calc_values(self):
-        home_values = self._home_price * np.exp(
-            self._home_appreciation_rate * self._ts
-        )
-        return home_values
-    
+    def _calc_yearly(self):
+        tot_rentefradrag = _TaxRates.capital * self._total_interest
+        yearly_rentefradrag = tot_rentefradrag / self._loan_duration
+        return yearly_rentefradrag
 
-class _NetFinancialValues(_PointSequence):
+    def _calc_values(self):
+        rentefradrag_values = self._yearly * self._ts
+        return rentefradrag_values
+
+    def get_yearly(self):
+        return self._yearly
+
+
+def _calc_cash_after_loan(init_cash, down_payment, realkredit_loan):
+    cash_after_loan = (
+        init_cash - down_payment - realkredit_loan.get_fees()
+    )
+    if cash_after_loan < 0.0:
+        print(f'Init cash insufficient ({cash_after_loan} DKK)')
+        sys.exit()
+    return cash_after_loan
+
+
+class _NetFinancialValues(_ContinuousSequence):
     def __init__(self, init_val, financial_return_rate, yearly_investments,
                  n_years):
         super().__init__(n_years)
@@ -229,8 +261,7 @@ class _NetFinancialValues(_PointSequence):
 
 
 class _TotalValues(_PointSequence):
-    def __init__(self, n_years, point_sequences):
-        super().__init__(n_years)
+    def __init__(self, point_sequences):
         self._point_sequences = point_sequences
         self._ts = self._calc_ts()
         self._values = self._calc_values()
@@ -275,43 +306,6 @@ class _TotalValues(_PointSequence):
         total_values = all_interpolated_values.sum(axis=0)
         return total_values
 
-    def get_ts(self):
-        return self._ts
-
-    def get_values(self):
-        return self._values
-
-
-class _Rentefradrag(_PointSequence):
-    def __init__(self, loan_duration, total_interest):
-        super().__init__(loan_duration)
-        self._loan_duration = loan_duration
-        self._total_interest = total_interest
-        self._yearly = self._calc_yearly()
-        self._values = self._calc_values()
-
-    def _calc_yearly(self):
-        tot_rentefradrag = _TaxRates.capital * self._total_interest
-        yearly_rentefradrag = tot_rentefradrag / self._loan_duration
-        return yearly_rentefradrag
-
-    def _calc_values(self):
-        rentefradrag_values = self._yearly * self._ts
-        return rentefradrag_values
-
-    def get_yearly(self):
-        return self._yearly
-
-
-def _calc_cash_after_loan(init_cash, down_payment, realkredit_loan):
-    cash_after_loan = (
-        init_cash - down_payment - realkredit_loan.get_fees()
-    )
-    if cash_after_loan < 0.0:
-        print(f'Init cash insufficient ({cash_after_loan} DKK)')
-        sys.exit()
-    return cash_after_loan
-
 
 def calc_output(params):
     home_values = _HomeValues(
@@ -344,7 +338,7 @@ def calc_output(params):
     )
 
     point_sequences = [home_values, net_investment_returns, amortized_loan]
-    total_values = _TotalValues(params['loan_duration'], point_sequences)
+    total_values = _TotalValues(point_sequences)
 
     output = {
         'home_values': home_values,
