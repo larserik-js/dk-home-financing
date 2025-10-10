@@ -114,11 +114,11 @@ def _print_info(params, output):
     print(f'- Initial cash = {params['init_cash']:.2f} DKK.')
     print(f'- Home price = {params['home_price']:.2f} DKK.')
 
-    init_principal = output['realkredit_loan'].get_init_principal()
+    init_principal = output['realkredit_loan'].init_principal
     loan_to_value_ratio_pct = (
-        output['realkredit_loan'].get_loan_to_value_ratio() * 100.0
+        output['realkredit_loan'].loan_to_value_ratio * 100.0
     )
-    realkredit_loan_fees = output['realkredit_loan'].get_fees()
+    realkredit_loan_fees = output['realkredit_loan'].fees
     print(
         f'- Take a loan of {init_principal:.2f} DKK, '
         + f'corresponding to {loan_to_value_ratio_pct:.0f}% '
@@ -130,26 +130,26 @@ def _print_info(params, output):
         + f'and {output['down_payment']:.2f} DKK as down payment.'
     )
     print(f'- Invest the remaining {output['cash_after_loan']:.2f} DKK.')
-    payment_schedule = output['amortized_loan'].get_payment_schedule()
+    payment_schedule = output['amortized_loan'].payment_schedule
     monthly_payment = (
         payment_schedule['principal_values'][0] +
         payment_schedule['interest_values'][0]
     )
     print(
         f'- Each month, pay back {monthly_payment:.2f} DKK, '
-        + f'of which {output['rentefradrag'].get_yearly():.2f} DKK is '
+        + f'of which {output['rentefradrag'].yearly:.2f} DKK is '
         + 'tax deductible.'
     )
     print(
         f'- Each year, invest the money deducted from the loan payment '
-        f'({output['rentefradrag'].get_yearly():.2f} DKK).'
+        f'({output['rentefradrag'].yearly:.2f} DKK).'
     )
 
 
 def _plot_and_annotate(ax, artist):
     points = artist.points
-    ts = points.get_ts()
-    values = points.get_values()
+    ts = points.ts
+    values = points.values
 
     ax.plot(ts, values, color=artist.color, label=artist.label)
     

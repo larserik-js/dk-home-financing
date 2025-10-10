@@ -45,7 +45,8 @@ class _RealkreditLoanFees:
             tot_fees = 0.0
         return tot_fees
 
-    def get_tot_fees(self):
+    @property
+    def tot_fees(self):
         return self._tot_fees
 
 
@@ -58,9 +59,7 @@ class _RealkreditLoan:
         self._kursskaering = self._calc_kursskaering()
         self._expenses = self._calc_expenses()
         self._init_principal = self._calc_init_principal()
-        self._fees = _RealkreditLoanFees(
-            self._nominal_loan_amount
-        ).get_tot_fees()
+        self._fees = _RealkreditLoanFees(self._nominal_loan_amount).tot_fees
     
     def _calc_bidrag(self):
         if self._loan_to_value_ratio < 0.40:
@@ -86,16 +85,20 @@ class _RealkreditLoan:
     def _calc_init_principal(self):
         return self._nominal_loan_amount + self._expenses
 
-    def get_loan_to_value_ratio(self):
+    @property
+    def loan_to_value_ratio(self):
         return self._loan_to_value_ratio
 
-    def get_init_principal(self):
+    @property
+    def init_principal(self):
         return self._init_principal
     
-    def get_fees(self):
+    @property
+    def fees(self):
         return self._fees
     
-    def get_bidrag(self):
+    @property
+    def bidrag(self):
         return self._bidrag
 
 
@@ -104,10 +107,12 @@ class _PointSequence(ABC):
     def _calc_values(self):
         pass
 
-    def get_ts(self):
+    @property
+    def ts(self):
         return self._ts
 
-    def get_values(self):
+    @property
+    def values(self):
         return self._values
 
 
@@ -191,7 +196,8 @@ class _AmortizedLoan(_MonthlySequence):
     def _calc_values(self):
         return -self._ts * 12 * self._monthly_payment
 
-    def get_payment_schedule(self):
+    @property
+    def payment_schedule(self):
         return self._payment_schedule
 
 
@@ -212,13 +218,14 @@ class _Rentefradrag(_ContinuousSequence):
         rentefradrag_values = self._yearly * self._ts
         return rentefradrag_values
 
-    def get_yearly(self):
+    @property
+    def yearly(self):
         return self._yearly
 
 
 def _calc_cash_after_loan(init_cash, down_payment, realkredit_loan):
     cash_after_loan = (
-        init_cash - down_payment - realkredit_loan.get_fees()
+        init_cash - down_payment - realkredit_loan.fees
     )
     if cash_after_loan < 0.0:
         print(f'Init cash insufficient ({cash_after_loan} DKK)')
@@ -269,7 +276,7 @@ class _TotalValues(_PointSequence):
     def _calc_ts(self):
         all_ts = np.array([])
         for point_sequence in self._point_sequences:
-            all_ts = np.union1d(all_ts, point_sequence.get_ts())
+            all_ts = np.union1d(all_ts, point_sequence.ts)
         return all_ts
 
     @staticmethod
@@ -279,10 +286,8 @@ class _TotalValues(_PointSequence):
         return interpolated_values
 
     def _calc_interpolated_values(self, points):
-        inds = np.searchsorted(
-            points.get_ts(), self._ts, side='right'
-        ) - 1
-        interpolated_values = points.get_values()[inds]
+        inds = np.searchsorted(points.ts, self._ts, side='right') - 1
+        interpolated_values = points.values[inds]
         interpolated_values = self._set_neg_idx_vals_to_zero(
             inds, interpolated_values
         )
@@ -316,12 +321,12 @@ def calc_output(params):
         params['loan_amount'], params['home_price']
     )
     amortized_loan = _AmortizedLoan(
-        realkredit_loan.get_init_principal(), realkredit_loan.get_bidrag(),
+        realkredit_loan.init_principal, realkredit_loan.bidrag,
         params['loan_interest_rate'], params['loan_duration']
     )
 
     total_interest = (
-        amortized_loan.get_payment_schedule()['interest_values'].sum()
+        amortized_loan.payment_schedule['interest_values'].sum()
     )
     rentefradrag = _Rentefradrag(params['loan_duration'], total_interest)
 
@@ -333,7 +338,7 @@ def calc_output(params):
     net_investment_returns = _NetFinancialValues(
         init_val=cash_after_loan,
         financial_return_rate=params['financial_return_rate'],
-        yearly_investments=rentefradrag.get_yearly(),
+        yearly_investments=rentefradrag.yearly,
         n_years=params['loan_duration']
     )
 
