@@ -103,13 +103,6 @@ class _LoanPaymentsArtist:
         self.points = points
 
 
-class _RentefradragArtist:
-    def __init__(self, points):
-        self.label = 'Rentefradrag'
-        self.color = 'brown'
-        self.points = points
-
-
 def _print_info(params, output):
     print(f'- Initial cash = {params['init_cash']:.2f} DKK.')
     print(f'- Home price = {params['home_price']:.2f} DKK.')
@@ -137,12 +130,12 @@ def _print_info(params, output):
     )
     print(
         f'- Each month, pay back {monthly_payment:.2f} DKK, '
-        + f'of which {output['rentefradrag'].yearly:.2f} DKK is '
+        + f'of which {output['yearly_interest_deduction']:.2f} DKK is '
         + 'tax deductible.'
     )
     print(
         f'- Each year, invest the money deducted from the loan payment '
-        f'({output['rentefradrag'].yearly:.2f} DKK).'
+        f'({output['yeraly_interest_deduction']:.2f} DKK).'
     )
 
 

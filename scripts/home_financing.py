@@ -201,26 +201,10 @@ class _AmortizedLoan(_MonthlySequence):
         return self._payment_schedule
 
 
-class _Rentefradrag(_ContinuousSequence):
-    def __init__(self, loan_duration, total_interest):
-        super().__init__(loan_duration)
-        self._loan_duration = loan_duration
-        self._total_interest = total_interest
-        self._yearly = self._calc_yearly()
-        self._values = self._calc_values()
-
-    def _calc_yearly(self):
-        tot_rentefradrag = _TaxRates.capital * self._total_interest
-        yearly_rentefradrag = tot_rentefradrag / self._loan_duration
-        return yearly_rentefradrag
-
-    def _calc_values(self):
-        rentefradrag_values = self._yearly * self._ts
-        return rentefradrag_values
-
-    @property
-    def yearly(self):
-        return self._yearly
+def _calc_yearly_interest_deduction(total_interest, loan_duration):
+    tot_deduction = _TaxRates.capital * total_interest
+    yearly_deduction = tot_deduction / loan_duration
+    return yearly_deduction
 
 
 def _calc_cash_after_loan(init_cash, down_payment, realkredit_loan):
@@ -328,7 +312,9 @@ def calc_output(params):
     total_interest = (
         amortized_loan.payment_schedule['interest_values'].sum()
     )
-    rentefradrag = _Rentefradrag(params['loan_duration'], total_interest)
+    yearly_interest_deduction = _calc_yearly_interest_deduction(
+        total_interest, params['loan_duration']
+    )
 
     down_payment = params['home_price'] - params['loan_amount']
     cash_after_loan = _calc_cash_after_loan(
@@ -338,7 +324,7 @@ def calc_output(params):
     net_investment_returns = _NetFinancialValues(
         init_val=cash_after_loan,
         financial_return_rate=params['financial_return_rate'],
-        yearly_investments=rentefradrag.yearly,
+        yearly_investments=yearly_interest_deduction,
         n_years=params['loan_duration']
     )
 
@@ -349,7 +335,7 @@ def calc_output(params):
         'home_values': home_values,
         'realkredit_loan': realkredit_loan,
         'amortized_loan': amortized_loan,
-        'rentefradrag': rentefradrag,
+        'yearly_interest_deduction': yearly_interest_deduction,
         'down_payment': down_payment,
         'cash_after_loan': cash_after_loan,
         'net_investment_returns': net_investment_returns,
