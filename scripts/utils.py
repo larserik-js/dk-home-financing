@@ -1,5 +1,9 @@
-import matplotlib.pyplot as plt
 import numpy as np
+
+
+EQUITY_TAX_RATE_LOW = 0.27
+EQUITY_TAX_RATE_HIGH = 0.42
+CAPITAL_TAX_RATE = 0.42
 
 
 def _get_net_init_val(init_val, trade_fee):
@@ -7,10 +11,11 @@ def _get_net_init_val(init_val, trade_fee):
     return net_init_val
     
 
-def _get_gross_vals(net_init_val, salary, eff_interest, ts):
+def _get_gross_vals(net_init_val, yearly_funds, eff_interest, ts):
     gross_vals = (
-        ((salary + net_init_val * eff_interest) * np.exp(eff_interest * ts) 
-         - salary) / eff_interest
+            ((yearly_funds + net_init_val * eff_interest) *
+            np.exp(eff_interest * ts)
+            - yearly_funds) / eff_interest
     )
     return gross_vals
 
@@ -24,7 +29,7 @@ def _get_eff_interest(interest, tax):
 def get_final_mask(ts, years):
     adjusted_ts = ts - years
     mask = adjusted_ts > 0
-    
+
     # Adjust so that the "dip" in the realized curve becomes visible
     mask[np.argmax(mask)] = False
 
@@ -54,6 +59,7 @@ def get_notional_vals(ts, init_val, funds, trade_fee, interest, tax,
                       final_mask):
     net_init_val = _get_net_init_val(init_val, trade_fee)
     eff_interest = _get_eff_interest(interest, tax)
+
     vals = _get_gross_vals(net_init_val, funds, eff_interest, ts)
     vals = _freeze(vals, final_mask)
     return vals

@@ -1,14 +1,9 @@
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
 import sys
 
 import numpy as np
 
-
-@dataclass
-class _TaxRates:
-    capital: float = 0.42
-    stocks: float = 0.42
+import utils
 
 
 class _RealkreditLoanFees:
@@ -202,7 +197,7 @@ class _AmortizedLoan(_MonthlySequence):
 
 
 def _calc_yearly_interest_deduction(total_interest, loan_duration):
-    tot_deduction = _TaxRates.capital * total_interest
+    tot_deduction = utils.CAPITAL_TAX_RATE * total_interest
     yearly_deduction = tot_deduction / loan_duration
     return yearly_deduction
 
@@ -243,7 +238,7 @@ class _NetFinancialValues(_ContinuousSequence):
         gross_returns = self._gross_values - (
             self._init_val + self._yearly_investments * self._ts
         )
-        taxes = _TaxRates.stocks * gross_returns
+        taxes = utils.EQUITY_TAX_RATE_HIGH * gross_returns
         return taxes
 
     def _calc_values(self):
