@@ -187,18 +187,34 @@ class _AmortizedLoan(_MonthlySequence):
         }
 
         return payment_schedule
-    
-    def _calc_values(self):
-        return -self._ts * 12 * self._monthly_payment
+
+    @property
+    def monthly_payment(self):
+        return self._monthly_payment
 
     @property
     def payment_schedule(self):
         return self._payment_schedule
 
+    def _calc_values(self):
+        return -self._ts * 12 * self._monthly_payment
 
-def _calc_yearly_interest_deduction(total_interest, loan_duration):
+
+def _calc_monthly_residual_income(debt_service_capacity, interest_deduction,
+                                  loan_payment):
+    residual_income = debt_service_capacity + interest_deduction - loan_payment
+    if residual_income < 0.0:
+        print(
+            f'Negative monthly residual income! ({residual_income:.2f} DKK)'
+        )
+        sys.exit()
+    return residual_income
+
+
+def _calc_monthly_interest_deduction(payment_schedule, loan_duration):
+    total_interest = payment_schedule['interest_values'].sum()
     tot_deduction = utils.CAPITAL_TAX_RATE * total_interest
-    yearly_deduction = tot_deduction / loan_duration
+    yearly_deduction = tot_deduction / (12 * loan_duration)
     return yearly_deduction
 
 
@@ -207,7 +223,7 @@ def _calc_cash_after_loan(init_cash, down_payment, realkredit_loan):
         init_cash - down_payment - realkredit_loan.fees
     )
     if cash_after_loan < 0.0:
-        print(f'Init cash insufficient ({cash_after_loan} DKK)')
+        print(f'Init cash insufficient! ({cash_after_loan} DKK)')
         sys.exit()
     return cash_after_loan
 
@@ -304,22 +320,26 @@ def calc_output(params):
         params['loan_interest_rate'], params['loan_duration']
     )
 
-    total_interest = (
-        amortized_loan.payment_schedule['interest_values'].sum()
+    monthly_debt_service_capacity = (
+        params['net_monthly_income'] - params['monthly_disposable_income']
     )
-    yearly_interest_deduction = _calc_yearly_interest_deduction(
-        total_interest, params['loan_duration']
+    monthly_interest_deduction = _calc_monthly_interest_deduction(
+        amortized_loan.payment_schedule, params['loan_duration']
     )
-
+    monthly_residual_income = _calc_monthly_residual_income(
+        monthly_debt_service_capacity, monthly_interest_deduction,
+        amortized_loan.monthly_payment
+    )
     down_payment = params['home_price'] - params['loan_amount']
     cash_after_loan = _calc_cash_after_loan(
         params['init_cash'], down_payment, realkredit_loan
     )
+    yearly_investments = 12 * monthly_residual_income
 
     net_investment_returns = _NetFinancialValues(
         init_val=cash_after_loan,
         financial_return_rate=params['financial_return_rate'],
-        yearly_investments=yearly_interest_deduction,
+        yearly_investments=yearly_investments,
         n_years=params['loan_duration']
     )
 
@@ -330,8 +350,8 @@ def calc_output(params):
         'home_values': home_values,
         'realkredit_loan': realkredit_loan,
         'amortized_loan': amortized_loan,
-        'yearly_interest_deduction': yearly_interest_deduction,
         'down_payment': down_payment,
+        'yearly_investments': yearly_investments,
         'cash_after_loan': cash_after_loan,
         'net_investment_returns': net_investment_returns,
         'total_values': total_values

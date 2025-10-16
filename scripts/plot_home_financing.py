@@ -20,8 +20,24 @@ def _get_params():
         '--b',
         dest='init_cash',
         type=float,
-        default=5100000.00,
+        default=5_100_000.00,
         help='Initial cash.'
+    )
+
+    parser.add_argument(
+        '--mi',
+        dest='net_monthly_income',
+        type=float,
+        default=50_000.00,
+        help='Net monthly household income.'
+    )
+
+    parser.add_argument(
+        '--di',
+        dest='monthly_disposable_income',
+        type=float,
+        default=20_000.00,
+        help='Monthly required disposable income.'
     )
 
     parser.add_argument(
@@ -71,6 +87,13 @@ def _get_params():
     )
 
     args = parser.parse_args()
+
+    if args.net_monthly_income < args.monthly_disposable_income:
+        parser.error(
+            'Monthly disposable income cannot be larger than '
+            + 'the net monthly income!'
+        )
+
     args = vars(args)
     return args
 
@@ -129,13 +152,11 @@ def _print_info(params, output):
         payment_schedule['interest_values'][0]
     )
     print(
-        f'- Each month, pay back {monthly_payment:.2f} DKK, '
-        + f'of which {output['yearly_interest_deduction']:.2f} DKK is '
-        + 'tax deductible.'
+        f'- Each month, pay {monthly_payment:.2f} DKK in loan payments.'
     )
     print(
-        f'- Each year, invest the money deducted from the loan payment '
-        f'({output['yeraly_interest_deduction']:.2f} DKK).'
+        f'- Each month, invest {output['yearly_investments'] / 12:.2f} DKK ' +
+        '(the residual household income).'
     )
 
 
