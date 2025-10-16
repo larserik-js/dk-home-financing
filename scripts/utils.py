@@ -1,9 +1,13 @@
 import numpy as np
 
 
+_BUNDSKAT = 0.1201
+_KOMMUNESKAT = 0.235 # For Copenhagen (2025)
+
 EQUITY_TAX_RATE_LOW = 0.27
 EQUITY_TAX_RATE_HIGH = 0.42
-CAPITAL_TAX_RATE = 0.42
+CAPITAL_TAX_RATE_NEG = _KOMMUNESKAT + 0.08
+CAPITAL_TAX_RATE = _BUNDSKAT + _KOMMUNESKAT
 
 
 def _get_net_init_val(init_val, trade_fee):

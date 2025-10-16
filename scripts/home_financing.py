@@ -213,9 +213,9 @@ def _calc_monthly_residual_income(debt_service_capacity, interest_deduction,
 
 def _calc_monthly_interest_deduction(payment_schedule, loan_duration):
     total_interest = payment_schedule['interest_values'].sum()
-    tot_deduction = utils.CAPITAL_TAX_RATE * total_interest
-    yearly_deduction = tot_deduction / (12 * loan_duration)
-    return yearly_deduction
+    tot_deduction = utils.CAPITAL_TAX_RATE_NEG * total_interest
+    monthly_deduction = tot_deduction / (12 * loan_duration)
+    return monthly_deduction
 
 
 def _calc_cash_after_loan(init_cash, down_payment, realkredit_loan):
