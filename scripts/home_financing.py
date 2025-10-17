@@ -49,6 +49,7 @@ class _RealkreditLoan:
     def __init__(self, loan_amount, home_price):
         self._nominal_loan_amount = loan_amount
         self._loan_to_value_ratio = loan_amount / home_price
+        self._down_payment = home_price - self._nominal_loan_amount
         self._bidrag = self._calc_bidrag()
         self._kurstab = self._calc_kurstab()
         self._kursskaering = self._calc_kursskaering()
@@ -83,6 +84,10 @@ class _RealkreditLoan:
     @property
     def loan_to_value_ratio(self):
         return self._loan_to_value_ratio
+
+    @property
+    def down_payment(self):
+        return self._down_payment
 
     @property
     def init_principal(self):
@@ -167,8 +172,8 @@ class _AmortizedLoan(_MonthlySequence):
         return monthly_payment
 
     def _calc_payment_schedule(self):
-        principal_values = np.empty(self._total_months)
-        interest_values = np.empty(self._total_months)
+        principal_values = np.zeros_like(self._ts)
+        interest_values = np.zeros_like(self._ts)
 
         remaining_principal = self._init_principal
 
@@ -176,8 +181,8 @@ class _AmortizedLoan(_MonthlySequence):
             interest = remaining_principal * self._monthly_interest_rate
             principal = self._monthly_payment - interest
 
-            principal_values[month] = principal
-            interest_values[month] = interest
+            principal_values[month + 1] = principal
+            interest_values[month + 1] = interest
 
             remaining_principal -= principal
 
@@ -200,32 +205,46 @@ class _AmortizedLoan(_MonthlySequence):
         return -self._ts * 12 * self._monthly_payment
 
 
-def _calc_monthly_residual_income(debt_service_capacity, interest_deduction,
-                                  loan_payment):
-    residual_income = debt_service_capacity + interest_deduction - loan_payment
-    if residual_income < 0.0:
-        print(
-            f'Negative monthly residual income! ({residual_income:.2f} DKK)'
-        )
-        sys.exit()
-    return residual_income
-
-
-def _calc_monthly_interest_deduction(payment_schedule, loan_duration):
-    total_interest = payment_schedule['interest_values'].sum()
-    tot_deduction = utils.CAPITAL_TAX_RATE_NEG * total_interest
-    monthly_deduction = tot_deduction / (12 * loan_duration)
-    return monthly_deduction
-
-
-def _calc_cash_after_loan(init_cash, down_payment, realkredit_loan):
+def _calc_cash_after_loan(init_cash, realkredit_loan):
     cash_after_loan = (
-        init_cash - down_payment - realkredit_loan.fees
+        init_cash - realkredit_loan.down_payment - realkredit_loan.fees
     )
     if cash_after_loan < 0.0:
         print(f'Init cash insufficient! ({cash_after_loan} DKK)')
         sys.exit()
     return cash_after_loan
+
+
+class _MonthlyFunds(_MonthlySequence):
+    def __init__(self, loan_duration, net_income, disposable_income,
+                 payment_schedule, loan_payment, cash_after_loan):
+        super().__init__(loan_duration)
+        self._loan_duration = loan_duration
+        self._payment_schedule = payment_schedule
+        self._debt_service_capacity = net_income - disposable_income
+        self._interest_deduction_vals = self._calc_interest_deduction_vals()
+        self._loan_payment = loan_payment
+        self._cash_after_loan = cash_after_loan
+        self._values = self._calc_values()
+
+    def _calc_interest_deduction_vals(self):
+        interest_vals = self._payment_schedule['interest_values']
+        deduction_vals = utils.CAPITAL_TAX_RATE_NEG * interest_vals
+        return deduction_vals
+
+    def _calc_values(self):
+        debt_service_capacity_vals = (
+            self._debt_service_capacity * np.ones_like(self._ts)
+        )
+        residual_income_vals = (
+            debt_service_capacity_vals + self._interest_deduction_vals -
+            self._loan_payment
+        )
+        if np.any(residual_income_vals < 0.0):
+            print(f'Negative monthly residual income!')
+            sys.exit()
+        residual_income_vals[0] = self._cash_after_loan
+        return residual_income_vals
 
 
 class _NetFinancialValues(_ContinuousSequence):
@@ -319,22 +338,19 @@ def calc_output(params):
         realkredit_loan.init_principal, realkredit_loan.bidrag,
         params['loan_interest_rate'], params['loan_duration']
     )
-
-    monthly_debt_service_capacity = (
-        params['net_monthly_income'] - params['monthly_disposable_income']
-    )
-    monthly_interest_deduction = _calc_monthly_interest_deduction(
-        amortized_loan.payment_schedule, params['loan_duration']
-    )
-    monthly_residual_income = _calc_monthly_residual_income(
-        monthly_debt_service_capacity, monthly_interest_deduction,
-        amortized_loan.monthly_payment
-    )
-    down_payment = params['home_price'] - params['loan_amount']
     cash_after_loan = _calc_cash_after_loan(
-        params['init_cash'], down_payment, realkredit_loan
+        params['init_cash'], realkredit_loan
     )
-    yearly_investments = 12 * monthly_residual_income
+
+    monthly_funds = _MonthlyFunds(
+        params['loan_duration'], params['net_monthly_income'],
+        params['monthly_disposable_income'], amortized_loan.payment_schedule,
+        amortized_loan.monthly_payment, cash_after_loan
+    )
+
+    yearly_investments = (
+        monthly_funds.values[1:].sum() / params['loan_duration']
+    )
 
     net_investment_returns = _NetFinancialValues(
         init_val=cash_after_loan,
@@ -350,7 +366,7 @@ def calc_output(params):
         'home_values': home_values,
         'realkredit_loan': realkredit_loan,
         'amortized_loan': amortized_loan,
-        'down_payment': down_payment,
+        'monthly_funds': monthly_funds,
         'yearly_investments': yearly_investments,
         'cash_after_loan': cash_after_loan,
         'net_investment_returns': net_investment_returns,

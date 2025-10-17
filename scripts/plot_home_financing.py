@@ -143,16 +143,13 @@ def _print_info(params, output):
     print(f'- Pay {realkredit_loan_fees:.2f} DKK in loan fees.')
     print(
         '- Buy the home with the borrowed money, '
-        + f'and {output['down_payment']:.2f} DKK as down payment.'
+        + f'and {output['realkredit_loan'].down_payment:.2f} DKK '
+        + 'as down payment.'
     )
     print(f'- Invest the remaining {output['cash_after_loan']:.2f} DKK.')
-    payment_schedule = output['amortized_loan'].payment_schedule
-    monthly_payment = (
-        payment_schedule['principal_values'][0] +
-        payment_schedule['interest_values'][0]
-    )
     print(
-        f'- Each month, pay {monthly_payment:.2f} DKK in loan payments.'
+        f'- Each month, pay {output['amortized_loan'].monthly_payment:.2f} DKK '
+        + 'in loan payments.'
     )
     print(
         f'- Each month, invest {output['yearly_investments'] / 12:.2f} DKK ' +
