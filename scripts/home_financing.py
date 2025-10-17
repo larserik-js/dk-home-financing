@@ -186,9 +186,11 @@ class _AmortizedLoan(_MonthlySequence):
 
             remaining_principal -= principal
 
+        total_values = principal_values + interest_values
         payment_schedule = {
             'principal_values': principal_values,
-            'interest_values': interest_values
+            'interest_values': interest_values,
+            'total_values': total_values
         }
 
         return payment_schedule
@@ -202,7 +204,10 @@ class _AmortizedLoan(_MonthlySequence):
         return self._payment_schedule
 
     def _calc_values(self):
-        return -self._ts * 12 * self._monthly_payment
+        cumulative_vals = np.cumsum(self._payment_schedule['principal_values'])
+        remaining_debt_vals = -np.flip(cumulative_vals)
+        remaining_debt_vals[-1] = 0.0 # Flips from -0.0 to 0.0.
+        return remaining_debt_vals
 
 
 def _calc_cash_after_loan(init_cash, realkredit_loan):

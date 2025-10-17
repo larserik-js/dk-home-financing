@@ -107,21 +107,21 @@ class _HomeValuesArtist:
 
 class _NetFinancialValuesArtist:
     def __init__(self, points):
-        self.label = 'Net investment values'
+        self.label = 'Net investment value'
         self.color = 'red'
         self.points = points
 
 
 class _TotalValuesArtist:
     def __init__(self, points):
-        self.label = 'Total values'
+        self.label = 'Total value'
         self.color = 'k'
         self.points = points
 
 
-class _LoanPaymentsArtist:
+class _LoanValuesArtist:
     def __init__(self, points):
-        self.label = 'Loan payments'
+        self.label = 'Loan value'
         self.color = 'orange'
         self.points = points
 
@@ -155,6 +155,8 @@ def _print_info(params, output):
         f'- Each month, invest {output['yearly_investments'] / 12:.2f} DKK ' +
         '(the residual household income).'
     )
+    print(f'- Final net worth after {params['loan_duration']} years: '
+          + f'{output['total_values'].values[-1]:.2f} DKK.')
 
 
 def _plot_and_annotate(ax, artist):
@@ -191,7 +193,7 @@ def _plot(output):
 
     artists = [_HomeValuesArtist(output['home_values']),
                _NetFinancialValuesArtist(output['net_investment_returns']),
-               _LoanPaymentsArtist(output['amortized_loan']),
+               _LoanValuesArtist(output['amortized_loan']),
                _TotalValuesArtist(output['total_values'])]
 
     _plot_and_format(ax, artists)
