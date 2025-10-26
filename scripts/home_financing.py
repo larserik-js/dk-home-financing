@@ -196,10 +196,6 @@ class _AmortizedLoan(_MonthlySequence):
         return payment_schedule
 
     @property
-    def monthly_payment(self):
-        return self._monthly_payment
-
-    @property
     def payment_schedule(self):
         return self._payment_schedule
 
@@ -222,13 +218,12 @@ def _calc_cash_after_loan(init_cash, realkredit_loan):
 
 class _MonthlyFunds(_MonthlySequence):
     def __init__(self, loan_duration, net_income, disposable_income,
-                 payment_schedule, loan_payment, cash_after_loan):
+                 payment_schedule, cash_after_loan):
         super().__init__(loan_duration)
         self._loan_duration = loan_duration
         self._payment_schedule = payment_schedule
         self._debt_service_capacity = net_income - disposable_income
         self._interest_deduction_vals = self._calc_interest_deduction_vals()
-        self._loan_payment = loan_payment
         self._cash_after_loan = cash_after_loan
         self._values = self._calc_values()
 
@@ -243,12 +238,12 @@ class _MonthlyFunds(_MonthlySequence):
         )
         residual_income_vals = (
             debt_service_capacity_vals + self._interest_deduction_vals -
-            self._loan_payment
+            self._payment_schedule['total_values']
         )
+        residual_income_vals[0] += self._cash_after_loan
         if np.any(residual_income_vals < 0.0):
             print(f'Negative monthly residual income!')
             sys.exit()
-        residual_income_vals[0] = self._cash_after_loan
         return residual_income_vals
 
 
@@ -350,15 +345,16 @@ def calc_output(params):
     monthly_funds = _MonthlyFunds(
         params['loan_duration'], params['net_monthly_income'],
         params['monthly_disposable_income'], amortized_loan.payment_schedule,
-        amortized_loan.monthly_payment, cash_after_loan
+        cash_after_loan
     )
 
+    init_investment = monthly_funds.values[0]
     yearly_investments = (
         monthly_funds.values[1:].sum() / params['loan_duration']
     )
 
     net_investment_returns = _NetFinancialValues(
-        init_val=cash_after_loan,
+        init_val=init_investment,
         financial_return_rate=params['financial_return_rate'],
         yearly_investments=yearly_investments,
         n_years=params['loan_duration']
@@ -373,7 +369,6 @@ def calc_output(params):
         'amortized_loan': amortized_loan,
         'monthly_funds': monthly_funds,
         'yearly_investments': yearly_investments,
-        'cash_after_loan': cash_after_loan,
         'net_investment_returns': net_investment_returns,
         'total_values': total_values
     }

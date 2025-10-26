@@ -146,9 +146,15 @@ def _print_info(params, output):
         + f'and {output['realkredit_loan'].down_payment:.2f} DKK '
         + 'as down payment.'
     )
-    print(f'- Invest the remaining {output['cash_after_loan']:.2f} DKK.')
     print(
-        f'- Each month, pay {output['amortized_loan'].monthly_payment:.2f} DKK '
+        f'- Invest {output['monthly_funds'].values[0]} DKK '
+        + f'(available cash after loan plus residual income).'
+    )
+    monthly_payment = (
+        output['amortized_loan'].payment_schedule['total_values'][1]
+    )
+    print(
+        f'- Each month, pay {monthly_payment:.2f} DKK '
         + 'in loan payments.'
     )
     print(
