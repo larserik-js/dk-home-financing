@@ -26,7 +26,7 @@ def _get_params():
 
     parser.add_argument(
         '--mi',
-        dest='net_monthly_income',
+        dest='init_net_monthly_income',
         type=float,
         default=50_000.00,
         help='Net monthly household income.'
@@ -34,7 +34,7 @@ def _get_params():
 
     parser.add_argument(
         '--di',
-        dest='monthly_disposable_income',
+        dest='init_monthly_disposable_income',
         type=float,
         default=20_000.00,
         help='Monthly required disposable income.'
@@ -88,7 +88,7 @@ def _get_params():
 
     args = parser.parse_args()
 
-    if args.net_monthly_income < args.monthly_disposable_income:
+    if args.init_net_monthly_income < args.init_monthly_disposable_income:
         parser.error(
             'Monthly disposable income cannot be larger than '
             + 'the net monthly income!'

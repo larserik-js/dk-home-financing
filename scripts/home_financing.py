@@ -217,15 +217,27 @@ def _calc_cash_after_loan(init_cash, realkredit_loan):
 
 
 class _MonthlyFunds(_MonthlySequence):
-    def __init__(self, loan_duration, net_income, disposable_income,
+    def __init__(self, loan_duration, init_net_income, init_disposable_income,
                  payment_schedule, cash_after_loan):
         super().__init__(loan_duration)
         self._loan_duration = loan_duration
+        self._init_net_income = init_net_income
+        self._init_disposable_income = init_disposable_income
+        self._debt_service_capacity_vals = (
+            self._calc_debt_service_capacity_vals()
+        )
         self._payment_schedule = payment_schedule
-        self._debt_service_capacity = net_income - disposable_income
         self._interest_deduction_vals = self._calc_interest_deduction_vals()
         self._cash_after_loan = cash_after_loan
         self._values = self._calc_values()
+
+    def _calc_debt_service_capacity_vals(self):
+        init_val = self._init_net_income - self._init_disposable_income
+        # Assumes linear increase
+        debt_service_capacity_vals = (
+             init_val + (init_val / 10) * self._ts
+        )
+        return debt_service_capacity_vals
 
     def _calc_interest_deduction_vals(self):
         interest_vals = self._payment_schedule['interest_values']
@@ -233,11 +245,8 @@ class _MonthlyFunds(_MonthlySequence):
         return deduction_vals
 
     def _calc_values(self):
-        debt_service_capacity_vals = (
-            self._debt_service_capacity * np.ones_like(self._ts)
-        )
         residual_income_vals = (
-            debt_service_capacity_vals + self._interest_deduction_vals -
+            self._debt_service_capacity_vals + self._interest_deduction_vals -
             self._payment_schedule['total_values']
         )
         residual_income_vals[0] += self._cash_after_loan
@@ -343,9 +352,9 @@ def calc_output(params):
     )
 
     monthly_funds = _MonthlyFunds(
-        params['loan_duration'], params['net_monthly_income'],
-        params['monthly_disposable_income'], amortized_loan.payment_schedule,
-        cash_after_loan
+        params['loan_duration'], params['init_net_monthly_income'],
+        params['init_monthly_disposable_income'],
+        amortized_loan.payment_schedule, cash_after_loan
     )
 
     init_investment = monthly_funds.values[0]
