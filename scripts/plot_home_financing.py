@@ -98,32 +98,51 @@ def _get_params():
     return args
 
 
-class _HomeValuesArtist:
-    def __init__(self, points):
+class _Artist:
+    def __init__(self, point_seq):
+        self.point_seq = point_seq
+        self.marker = self._get_marker()
+
+    def _get_marker(self):
+        if isinstance(self.point_seq, home_financing._ContinuousSequence):
+            marker = None
+        elif isinstance(self.point_seq, home_financing._MonthlySequence):
+            marker = None
+        elif isinstance(self.point_seq, home_financing._YearlySequence):
+            marker = 'x'
+        elif isinstance(self.point_seq, home_financing._TotalValues):
+            marker= None
+        else:
+            raise ValueError(f'point_seq of type {self.point_seq}')
+        return marker
+
+
+class _HomeValuesArtist(_Artist):
+    def __init__(self, point_seq):
+        super().__init__(point_seq)
         self.label = 'Home value'
         self.color = 'blue'
-        self.points = points
 
 
-class _NetFinancialValuesArtist:
-    def __init__(self, points):
+class _NetFinancialValuesArtist(_Artist):
+    def __init__(self, point_seq):
+        super().__init__(point_seq)
         self.label = 'Net investment value'
         self.color = 'red'
-        self.points = points
 
 
-class _TotalValuesArtist:
-    def __init__(self, points):
+class _TotalValuesArtist(_Artist):
+    def __init__(self, point_seq):
+        super().__init__(point_seq)
         self.label = 'Total value'
         self.color = 'k'
-        self.points = points
 
 
-class _LoanValuesArtist:
-    def __init__(self, points):
+class _LoanValuesArtist(_Artist):
+    def __init__(self, point_seq):
+        super().__init__(point_seq)
         self.label = 'Loan value'
         self.color = 'orange'
-        self.points = points
 
 
 def _print_info(params, output):
@@ -166,11 +185,14 @@ def _print_info(params, output):
 
 
 def _plot_and_annotate(ax, artist):
-    points = artist.points
-    ts = points.ts
-    values = points.values
+    point_seq = artist.point_seq
+    ts = point_seq.ts
+    values = point_seq.values
 
-    ax.plot(ts, values, color=artist.color, label=artist.label)
+    ax.plot(
+        ts, values, marker=artist.marker, color=artist.color,
+        label=artist.label
+    )
     
     for i in range(2):
         array_idx = 0 - i
