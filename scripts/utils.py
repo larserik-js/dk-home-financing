@@ -1,13 +1,80 @@
+from abc import ABC, abstractmethod
+
 import numpy as np
 
 
-_BUNDSKAT = 0.1201
-_KOMMUNESKAT = 0.235 # For Copenhagen (2025)
+class _PointSequence(ABC):
+    @abstractmethod
+    def _calc_values(self):
+        pass
 
-EQUITY_TAX_RATE_LOW = 0.27
-EQUITY_TAX_RATE_HIGH = 0.42
-CAPITAL_TAX_RATE_NEG = _KOMMUNESKAT + 0.08
-CAPITAL_TAX_RATE = _BUNDSKAT + _KOMMUNESKAT
+    @property
+    def ts(self):
+        return self._ts
+
+    @property
+    def values(self):
+        return self._values
+
+
+class ContinuousSequence(_PointSequence):
+    def __init__(self, n_years):
+        self._ts = np.linspace(0.0, n_years, 1000)
+
+
+class MonthlySequence(_PointSequence):
+    def __init__(self, n_years):
+        self._ts = np.linspace(0.0, n_years, 12 * n_years + 1)
+
+
+class YearlySequence(_PointSequence):
+    def __init__(self, n_years):
+        self._ts = np.linspace(0.0, n_years, n_years + 1)
+
+
+class TotalValues(_PointSequence):
+    def __init__(self, point_sequences):
+        self._point_sequences = point_sequences
+        self._ts = self._calc_ts()
+        self._values = self._calc_values()
+
+    def _calc_ts(self):
+        all_ts = np.array([])
+        for point_sequence in self._point_sequences:
+            all_ts = np.union1d(all_ts, point_sequence.ts)
+        return all_ts
+
+    @staticmethod
+    def _set_neg_idx_vals_to_zero(inds, interpolated_values):
+        neg_inds = inds < 0
+        interpolated_values[neg_inds] = 0
+        return interpolated_values
+
+    def _calc_interpolated_values(self, points):
+        inds = np.searchsorted(points.ts, self._ts, side='right') - 1
+        interpolated_values = points.values[inds]
+        interpolated_values = self._set_neg_idx_vals_to_zero(
+            inds, interpolated_values
+        )
+        return interpolated_values
+
+    def _fill_forward(self, all_interpolated_values):
+        for i, points in enumerate(self._point_sequences):
+            interpolated_values = self._calc_interpolated_values(points)
+            all_interpolated_values[i] = interpolated_values
+        return all_interpolated_values
+
+    def _calc_all_interpolated_values(self):
+        all_interpolated_values = np.zeros(
+            (len(self._point_sequences), len(self._ts))
+        )
+        all_interpolated_values = self._fill_forward(all_interpolated_values)
+        return all_interpolated_values
+
+    def _calc_values(self):
+        all_interpolated_values = self._calc_all_interpolated_values()
+        total_values = all_interpolated_values.sum(axis=0)
+        return total_values
 
 
 def _get_net_init_val(init_val, trade_fee):

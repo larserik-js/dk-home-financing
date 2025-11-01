@@ -2,7 +2,7 @@ import argparse
 
 import matplotlib.pyplot as plt
 
-import home_financing
+import home_financing, utils
 
 
 def _get_params():
@@ -104,13 +104,13 @@ class _Artist:
         self.marker = self._get_marker()
 
     def _get_marker(self):
-        if isinstance(self.point_seq, home_financing._ContinuousSequence):
+        if isinstance(self.point_seq, utils.ContinuousSequence):
             marker = None
-        elif isinstance(self.point_seq, home_financing._MonthlySequence):
+        elif isinstance(self.point_seq, utils.MonthlySequence):
             marker = None
-        elif isinstance(self.point_seq, home_financing._YearlySequence):
+        elif isinstance(self.point_seq, utils.YearlySequence):
             marker = 'x'
-        elif isinstance(self.point_seq, home_financing._TotalValues):
+        elif isinstance(self.point_seq, utils.TotalValues):
             marker= None
         else:
             raise ValueError(f'point_seq of type {self.point_seq}')

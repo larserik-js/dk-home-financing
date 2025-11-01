@@ -1,9 +1,10 @@
-from abc import ABC, abstractmethod
 import sys
 
 import numpy as np
 
-import utils
+from utils import (ContinuousSequence, MonthlySequence, YearlySequence,
+                   TotalValues)
+import tax
 
 
 class _RealkreditLoanFees:
@@ -102,36 +103,7 @@ class _RealkreditLoan:
         return self._bidrag
 
 
-class _PointSequence(ABC):
-    @abstractmethod
-    def _calc_values(self):
-        pass
-
-    @property
-    def ts(self):
-        return self._ts
-
-    @property
-    def values(self):
-        return self._values
-
-
-class _ContinuousSequence(_PointSequence):
-    def __init__(self, n_years):
-        self._ts = np.linspace(0.0, n_years, 1000)
-
-
-class _MonthlySequence(_PointSequence):
-    def __init__(self, n_years):
-        self._ts = np.linspace(0.0, n_years, 12 * n_years + 1)
-
-
-class _YearlySequence(_PointSequence):
-    def __init__(self, n_years):
-        self._ts = np.linspace(0.0, n_years, n_years + 1)
-
-
-class _HomeValues(_YearlySequence):
+class _HomeValues(YearlySequence):
     def __init__(self, n_years, home_price, home_appreciation_rate):
         super().__init__(n_years)
         self._home_price = home_price
@@ -145,27 +117,7 @@ class _HomeValues(_YearlySequence):
         return home_values
 
 
-class _BracketTaxes(_MonthlySequence):
-    def __init__(self, cutoff_val, low_rate, high_rate, taxable_vals):
-        self._cutoff_val = cutoff_val
-        self._low_rate = low_rate
-        self._high_rate = high_rate
-        self._taxable_vals = taxable_vals
-        self._values = self._calc_values()
-
-    def _calc_values(self):
-        low_bracket_values = np.minimum(self._taxable_vals, self._cutoff_val)
-        high_bracket_values = np.maximum(
-            self._taxable_vals - self._cutoff_val, 0.0
-        )
-
-        low_taxes = self._low_rate * low_bracket_values
-        high_taxes = self._high_rate * high_bracket_values
-        taxes = low_taxes + high_taxes
-        return taxes
-
-
-class _HomeTaxes(_MonthlySequence):
+class _HomeTaxes(MonthlySequence):
     def __init__(self, n_years, home_values):
         super().__init__(n_years)
         self._home_vals = home_values.values
@@ -208,20 +160,19 @@ class _HomeTaxes(_MonthlySequence):
         return monthly_taxes
 
     def _calc_values(self):
-        property_value_taxes = _BracketTaxes(
-            cutoff_val=9_200_000,
-            low_rate=utils.EJENDOMSVAERDISKAT_LOW,
-            high_rate=utils.EJENDOMSVAERDISKAT_HIGH,
-            taxable_vals=self._taxable_property_vals
-        ).values
-        land_value_taxes = utils.GRUNDSKYLD * self._taxable_land_vals
-
+        property_value_taxes = tax.calc_bracket_taxes(
+            cutoff=9_200_000,
+            low_rate=tax.EJENDOMSVAERDISKAT_LOW,
+            high_rate=tax.EJENDOMSVAERDISKAT_HIGH,
+            taxable_values=self._taxable_property_vals
+        )
+        land_value_taxes = tax.GRUNDSKYLD * self._taxable_land_vals
         yearly_taxes = property_value_taxes + land_value_taxes
         monthly_taxes = self._yearly_to_monthly_taxes(yearly_taxes)
         return monthly_taxes
 
 
-class _AmortizedLoan(_MonthlySequence):
+class _AmortizedLoan(MonthlySequence):
     def __init__(self, init_principal, bidrag, loan_interest_rate,
                  loan_duration):
         super().__init__(loan_duration)
@@ -297,7 +248,7 @@ def _calc_cash_after_loan(init_cash, realkredit_loan):
     return cash_after_loan
 
 
-class _MonthlyFunds(_MonthlySequence):
+class _MonthlyFunds(MonthlySequence):
     def __init__(self, loan_duration, init_net_income, init_disposable_income,
                  payment_schedule, cash_after_loan, home_taxes):
         super().__init__(loan_duration)
@@ -323,7 +274,7 @@ class _MonthlyFunds(_MonthlySequence):
 
     def _calc_interest_deduction_vals(self):
         interest_vals = self._payment_schedule['interest_values']
-        deduction_vals = utils.CAPITAL_TAX_RATE_NEG * interest_vals
+        deduction_vals = tax.CAPITAL_TAX_RATE_NEG * interest_vals
         return deduction_vals
 
     def _calc_values(self):
@@ -338,7 +289,7 @@ class _MonthlyFunds(_MonthlySequence):
         return residual_income_vals
 
 
-class _NetFinancialValues(_ContinuousSequence):
+class _NetFinancialValues(ContinuousSequence):
     def __init__(self, init_val, financial_return_rate, yearly_investments,
                  n_years):
         super().__init__(n_years)
@@ -364,57 +315,12 @@ class _NetFinancialValues(_ContinuousSequence):
         gross_returns = self._gross_values - (
             self._init_val + self._yearly_investments * self._ts
         )
-        taxes = utils.EQUITY_TAX_RATE_HIGH * gross_returns
+        taxes = tax.EQUITY_TAX_RATE_HIGH * gross_returns
         return taxes
 
     def _calc_values(self):
         net_values = self._gross_values - self._taxes
         return net_values
-
-
-class _TotalValues(_PointSequence):
-    def __init__(self, point_sequences):
-        self._point_sequences = point_sequences
-        self._ts = self._calc_ts()
-        self._values = self._calc_values()
-    
-    def _calc_ts(self):
-        all_ts = np.array([])
-        for point_sequence in self._point_sequences:
-            all_ts = np.union1d(all_ts, point_sequence.ts)
-        return all_ts
-
-    @staticmethod
-    def _set_neg_idx_vals_to_zero(inds, interpolated_values):
-        neg_inds = inds < 0
-        interpolated_values[neg_inds] = 0
-        return interpolated_values
-
-    def _calc_interpolated_values(self, points):
-        inds = np.searchsorted(points.ts, self._ts, side='right') - 1
-        interpolated_values = points.values[inds]
-        interpolated_values = self._set_neg_idx_vals_to_zero(
-            inds, interpolated_values
-        )
-        return interpolated_values
-
-    def _fill_forward(self, all_interpolated_values):
-        for i, points in enumerate(self._point_sequences):
-            interpolated_values = self._calc_interpolated_values(points)
-            all_interpolated_values[i] = interpolated_values
-        return all_interpolated_values
-
-    def _calc_all_interpolated_values(self):
-        all_interpolated_values = np.zeros(
-            (len(self._point_sequences), len(self._ts))
-        )
-        all_interpolated_values = self._fill_forward(all_interpolated_values)
-        return all_interpolated_values
-
-    def _calc_values(self):
-        all_interpolated_values = self._calc_all_interpolated_values()
-        total_values = all_interpolated_values.sum(axis=0)
-        return total_values
 
 
 def calc_output(params):
@@ -455,7 +361,7 @@ def calc_output(params):
     )
 
     point_sequences = [home_values, net_investment_returns, amortized_loan]
-    total_values = _TotalValues(point_sequences)
+    total_values = TotalValues(point_sequences)
 
     output = {
         'home_values': home_values,
