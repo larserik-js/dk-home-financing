@@ -220,9 +220,8 @@ class _AmortizedLoan(MonthlySequence):
         return self._payment_schedule
 
     def _calc_values(self):
-        cumulative_vals = np.cumsum(self._payment_schedule['principal_values'])
-        remaining_debt_vals = -np.flip(cumulative_vals)
-        remaining_debt_vals[-1] = 0.0 # Flips from -0.0 to 0.0.
+        principal_vals = self._payment_schedule['principal_values']
+        remaining_debt_vals = principal_vals.cumsum() - principal_vals.sum()
         return remaining_debt_vals
 
 
