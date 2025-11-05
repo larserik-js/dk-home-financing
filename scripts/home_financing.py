@@ -2,8 +2,7 @@ import sys
 
 import numpy as np
 
-from utils import (ContinuousSequence, MonthlySequence, YearlySequence,
-                   TotalValues)
+from utils import MonthlySequence, YearlySequence, TotalValues
 import tax
 
 
@@ -148,17 +147,6 @@ class _HomeTaxes(MonthlySequence):
         taxable_ground_vals = self._carefulness_rate * self._land_vals
         return taxable_ground_vals
 
-    @staticmethod
-    def _yearly_to_monthly_taxes(yearly_taxes):
-        monthly_taxes = (
-            (1/12) * np.ones((12,1)) * yearly_taxes[:-1]
-        )
-
-        monthly_taxes = np.concatenate(
-            [np.array([0.0]), monthly_taxes.flatten(order='F')]
-        )
-        return monthly_taxes
-
     def _calc_values(self):
         property_value_taxes = tax.calc_bracket_taxes(
             cutoff=9_200_000,
@@ -168,7 +156,7 @@ class _HomeTaxes(MonthlySequence):
         )
         land_value_taxes = tax.GRUNDSKYLD * self._taxable_land_vals
         yearly_taxes = property_value_taxes + land_value_taxes
-        monthly_taxes = self._yearly_to_monthly_taxes(yearly_taxes)
+        monthly_taxes = self._yearly_to_monthly(yearly_taxes)
         return monthly_taxes
 
 
@@ -289,47 +277,54 @@ class _MonthlyFunds(MonthlySequence):
         return residual_income_vals
 
 
-class _NetFinancialValues(ContinuousSequence):
-    def __init__(self, init_val, financial_return_rate, yearly_investments,
-                 n_years):
+class _NetFinancialValues(MonthlySequence):
+    def __init__(self, n_years, financial_return_rate, monthly_funds):
         super().__init__(n_years)
-        self._init_val = init_val
         self._financial_return_rate = financial_return_rate
-        self._yearly_investments = yearly_investments
-        self._gross_values = self._calc_gross_values()
+        self._monthly_funds = monthly_funds.values
+        self._gross_returns = self._calc_gross_returns()
         self._taxes = self._calc_taxes()
+        self._net_returns = self._calc_net_returns()
         self._values = self._calc_values()
 
-    def _calc_gross_values(self):
-        gross_returns = (
-            (1 / self._financial_return_rate) * (
-                (self._yearly_investments
-                + self._init_val * self._financial_return_rate)
-                * np.exp(self._financial_return_rate * self._ts)
-                - self._yearly_investments
+    def _calc_gross_returns(self):
+        gross_returns = np.zeros_like(self._monthly_funds)
+
+        for i in range(len(self._monthly_funds) - 1):
+            investment = self._monthly_funds[i]
+
+            if i == 0:
+                time_slice = self._ts
+            else:
+                time_slice = self._ts[:-i]
+            returns = investment * (
+                np.exp(self._financial_return_rate * time_slice) - 1
             )
-        )
+            gross_returns[i:] += returns
         return gross_returns
     
     def _calc_taxes(self):
-        gross_returns = self._gross_values - (
-            self._init_val + self._yearly_investments * self._ts
+        yearly_gross_values = self._monthly_to_yearly(self._gross_returns)
+        yearly_taxes = tax.calc_bracket_taxes(
+            cutoff=tax.EQUITY_TAX_CUTOFF,
+            low_rate=tax.EQUITY_TAX_RATE_LOW,
+            high_rate=tax.EQUITY_TAX_RATE_HIGH,
+            taxable_values=yearly_gross_values
         )
-        taxes = tax.EQUITY_TAX_RATE_HIGH * gross_returns
-        return taxes
+        monthly_taxes = self._yearly_to_monthly(yearly_taxes)
+        return monthly_taxes
+
+    def _calc_net_returns(self):
+        net_returns = self._gross_returns - self._taxes
+        return net_returns
 
     def _calc_values(self):
-        net_values = self._gross_values - self._taxes
-        return net_values
+        accumulated_monthly_funds = np.cumsum(self._monthly_funds)
+        values = accumulated_monthly_funds + self._net_returns
+        return values
 
 
 def calc_output(params):
-    home_values = _HomeValues(
-        params['loan_duration'], params['home_price'],
-        params['home_appreciation_rate']
-    )
-    home_taxes = _HomeTaxes(params['loan_duration'], home_values)
-
     realkredit_loan = _RealkreditLoan(
         params['loan_amount'], params['home_price']
     )
@@ -337,10 +332,15 @@ def calc_output(params):
         realkredit_loan.init_principal, realkredit_loan.bidrag,
         params['loan_interest_rate'], params['loan_duration']
     )
-
     cash_after_loan = _calc_cash_after_loan(
         params['init_cash'], realkredit_loan
     )
+
+    home_values = _HomeValues(
+        params['loan_duration'], params['home_price'],
+        params['home_appreciation_rate']
+    )
+    home_taxes = _HomeTaxes(params['loan_duration'], home_values)
 
     monthly_funds = _MonthlyFunds(
         params['loan_duration'], params['init_net_monthly_income'],
@@ -348,19 +348,11 @@ def calc_output(params):
         amortized_loan.payment_schedule, cash_after_loan, home_taxes
     )
 
-    init_investment = monthly_funds.values[0]
-    yearly_investments = (
-        monthly_funds.values[1:].sum() / params['loan_duration']
+    net_investment_values = _NetFinancialValues(
+        params['loan_duration'], params['financial_return_rate'], monthly_funds
     )
 
-    net_investment_returns = _NetFinancialValues(
-        init_val=init_investment,
-        financial_return_rate=params['financial_return_rate'],
-        yearly_investments=yearly_investments,
-        n_years=params['loan_duration']
-    )
-
-    point_sequences = [home_values, net_investment_returns, amortized_loan]
+    point_sequences = [home_values, net_investment_values, amortized_loan]
     total_values = TotalValues(point_sequences)
 
     output = {
@@ -368,8 +360,7 @@ def calc_output(params):
         'realkredit_loan': realkredit_loan,
         'amortized_loan': amortized_loan,
         'monthly_funds': monthly_funds,
-        'yearly_investments': yearly_investments,
-        'net_investment_returns': net_investment_returns,
+        'net_investment_values': net_investment_values,
         'total_values': total_values
     }
 

@@ -176,10 +176,7 @@ def _print_info(params, output):
         f'- Each month, pay {monthly_payment:.2f} DKK '
         + 'in loan payments.'
     )
-    print(
-        f'- Each month, invest {output['yearly_investments'] / 12:.2f} DKK ' +
-        '(the residual household income).'
-    )
+    print('- Each month, invest the residual household income).')
     print(f'- Final net worth after {params['loan_duration']} years: '
           + f'{output['total_values'].values[-1]:.2f} DKK.')
 
@@ -220,7 +217,7 @@ def _plot(output):
     fig, ax = plt.subplots(1, figsize=(8, 6))
 
     artists = [_HomeValuesArtist(output['home_values']),
-               _NetFinancialValuesArtist(output['net_investment_returns']),
+               _NetFinancialValuesArtist(output['net_investment_values']),
                _LoanValuesArtist(output['amortized_loan']),
                _TotalValuesArtist(output['total_values'])]
 

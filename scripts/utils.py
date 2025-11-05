@@ -8,6 +8,28 @@ class _PointSequence(ABC):
     def _calc_values(self):
         pass
 
+    @staticmethod
+    def _prepend_zero(np_array):
+        np_array = np.concatenate([np.array([0.0]), np_array])
+        return np_array
+
+    def _monthly_to_yearly(self, monthly_values):
+        if (len(monthly_values) - 1) % 12 != 0:
+            raise ValueError(
+                'Length of monthly_values must be 12 * n_years + 1'
+            )
+        aggregated_values = monthly_values[1:].reshape((-1,12)).sum(axis=1)
+        yearly_values = self._prepend_zero(aggregated_values)
+        return yearly_values
+
+    def _yearly_to_monthly(self, yearly_values):
+        monthly_values = (
+            (1/12) * np.ones((12,1)) * yearly_values[1:]
+        )
+        monthly_values = monthly_values.flatten(order='F')
+        monthly_values = self._prepend_zero(monthly_values)
+        return monthly_values
+
     @property
     def ts(self):
         return self._ts
