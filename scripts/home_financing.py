@@ -46,7 +46,7 @@ class _RealkreditLoanFees:
 
 
 class _RealkreditLoan:
-    def __init__(self, loan_amount, home_price):
+    def __init__(self, loan_amount, home_price, nominal_interest_rate):
         self._nominal_loan_amount = loan_amount
         self._loan_to_value_ratio = loan_amount / home_price
         self._down_payment = home_price - self._nominal_loan_amount
@@ -56,6 +56,8 @@ class _RealkreditLoan:
         self._expenses = self._calc_expenses()
         self._init_principal = self._calc_init_principal()
         self._fees = _RealkreditLoanFees(self._nominal_loan_amount).tot_fees
+        self._nominal_interest_rate = nominal_interest_rate
+        self._eff_interest_rate = self._calc_eff_interest_rate()
     
     def _calc_bidrag(self):
         if self._loan_to_value_ratio < 0.40:
@@ -65,6 +67,10 @@ class _RealkreditLoan:
         else:
             bidrag = 0.01
         return bidrag
+
+    def _calc_eff_interest_rate(self):
+        eff_interest_rate = self._nominal_interest_rate + self._bidrag
+        return eff_interest_rate
 
     def _calc_kurstab(self):
         kurstab = 0.02 * self._nominal_loan_amount
@@ -98,8 +104,76 @@ class _RealkreditLoan:
         return self._fees
     
     @property
-    def bidrag(self):
-        return self._bidrag
+    def eff_interest_rate(self):
+        return self._eff_interest_rate
+
+
+class _AmortizedLoan(MonthlySequence):
+    def __init__(self, init_principal, eff_interest_rate, loan_duration):
+        super().__init__(loan_duration)
+        self._init_principal = init_principal
+        self._eff_interest_rate = eff_interest_rate
+        self._loan_duration = loan_duration
+        self._monthly_interest_rate = self._calc_monthly_interest_rate()
+        self._total_months = loan_duration * 12
+        self._monthly_payment = self._calc_monthly_payment()
+        self._payment_schedule = self._calc_payment_schedule()
+        self._values = self._calc_values()
+
+    def _calc_monthly_interest_rate(self):
+        monthly_interest_rate = self._eff_interest_rate / 12
+        return monthly_interest_rate
+
+    def _calc_monthly_payment(self):
+        monthly_payment = self._init_principal * (
+            (self._monthly_interest_rate *
+             (1 + self._monthly_interest_rate)**self._total_months)
+            / ((1 + self._monthly_interest_rate)** self._total_months - 1)
+        )
+        return monthly_payment
+
+    def _calc_payment_schedule(self):
+        principal_values = np.zeros_like(self._ts)
+        interest_values = np.zeros_like(self._ts)
+
+        remaining_principal = self._init_principal
+
+        for month in range(self._total_months):
+            interest = remaining_principal * self._monthly_interest_rate
+            principal = self._monthly_payment - interest
+
+            principal_values[month + 1] = principal
+            interest_values[month + 1] = interest
+
+            remaining_principal -= principal
+
+        total_values = principal_values + interest_values
+        payment_schedule = {
+            'principal_values': principal_values,
+            'interest_values': interest_values,
+            'total_values': total_values
+        }
+
+        return payment_schedule
+
+    @property
+    def payment_schedule(self):
+        return self._payment_schedule
+
+    def _calc_values(self):
+        principal_vals = self._payment_schedule['principal_values']
+        remaining_debt_vals = principal_vals.cumsum() - principal_vals.sum()
+        return remaining_debt_vals
+
+
+def _calc_cash_after_loan(init_cash, realkredit_loan):
+    cash_after_loan = (
+        init_cash - realkredit_loan.down_payment - realkredit_loan.fees
+    )
+    if cash_after_loan < 0.0:
+        print(f'Init cash insufficient! ({cash_after_loan} DKK)')
+        sys.exit()
+    return cash_after_loan
 
 
 class _HomeValues(YearlySequence):
@@ -158,81 +232,6 @@ class _HomeTaxes(MonthlySequence):
         yearly_taxes = property_value_taxes + land_value_taxes
         monthly_taxes = self._yearly_to_monthly(yearly_taxes)
         return monthly_taxes
-
-
-class _AmortizedLoan(MonthlySequence):
-    def __init__(self, init_principal, bidrag, loan_interest_rate,
-                 loan_duration):
-        super().__init__(loan_duration)
-        self._init_principal = init_principal
-        self._bidrag = bidrag
-        self._loan_interest_rate = loan_interest_rate
-        self._loan_duration = loan_duration
-        self._monthly_interest_rate = self._calc_monthly_interest_rate()
-        self._total_months = loan_duration * 12
-        self._monthly_payment = self._calc_monthly_payment()
-        self._payment_schedule = self._calc_payment_schedule()
-        self._values = self._calc_values()
-
-    def _calc_eff_interest_rate(self):
-        eff_interest_rate = self._loan_interest_rate + self._bidrag
-        return eff_interest_rate
-
-    def _calc_monthly_interest_rate(self):
-        eff_interest_rate = self._calc_eff_interest_rate()
-        monthly_interest_rate = eff_interest_rate / 12
-        return monthly_interest_rate
-
-    def _calc_monthly_payment(self):
-        monthly_payment = self._init_principal * (
-            (self._monthly_interest_rate *
-             (1 + self._monthly_interest_rate)**self._total_months)
-            / ((1 + self._monthly_interest_rate)** self._total_months - 1)
-        )
-        return monthly_payment
-
-    def _calc_payment_schedule(self):
-        principal_values = np.zeros_like(self._ts)
-        interest_values = np.zeros_like(self._ts)
-
-        remaining_principal = self._init_principal
-
-        for month in range(self._total_months):
-            interest = remaining_principal * self._monthly_interest_rate
-            principal = self._monthly_payment - interest
-
-            principal_values[month + 1] = principal
-            interest_values[month + 1] = interest
-
-            remaining_principal -= principal
-
-        total_values = principal_values + interest_values
-        payment_schedule = {
-            'principal_values': principal_values,
-            'interest_values': interest_values,
-            'total_values': total_values
-        }
-
-        return payment_schedule
-
-    @property
-    def payment_schedule(self):
-        return self._payment_schedule
-
-    def _calc_values(self):
-        principal_vals = self._payment_schedule['principal_values']
-        remaining_debt_vals = principal_vals.cumsum() - principal_vals.sum()
-        return remaining_debt_vals
-
-
-def _calc_cash_after_loan(init_cash, realkredit_loan):
-    cash_after_loan = (
-        init_cash - realkredit_loan.down_payment - realkredit_loan.fees
-    )
-    if cash_after_loan < 0.0:
-        print(f'Init cash insufficient! ({cash_after_loan} DKK)')
-        sys.exit()
-    return cash_after_loan
 
 
 class _MonthlyFunds(MonthlySequence):
@@ -325,11 +324,11 @@ class _NetFinancialValues(MonthlySequence):
 
 def calc_output(params):
     realkredit_loan = _RealkreditLoan(
-        params['loan_amount'], params['home_price']
+        params['loan_amount'], params['home_price'], params['loan_interest_rate']
     )
     amortized_loan = _AmortizedLoan(
-        realkredit_loan.init_principal, realkredit_loan.bidrag,
-        params['loan_interest_rate'], params['loan_duration']
+        realkredit_loan.init_principal, realkredit_loan.eff_interest_rate,
+        params['loan_duration']
     )
     cash_after_loan = _calc_cash_after_loan(
         params['init_cash'], realkredit_loan
