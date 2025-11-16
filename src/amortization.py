@@ -34,7 +34,7 @@ class Loan:
         return self._monthly_payment
 
 
-def _calc_and_print_amortization(loan):
+def calc_and_print_amortization(loan):
     monthly_payment = loan.get_monthly_payment()
     print(f'Monthly payment: {monthly_payment:.2f}')
 
@@ -51,12 +51,3 @@ def _calc_and_print_amortization(loan):
             f'{month}: {principal:.2f} (principal) + {interest:.2f} (interest) '
             f'= {monthly_payment:.2f} (total)'
         )
-
-
-def main():
-    loan = Loan()
-    _calc_and_print_amortization(loan)
-
-
-if __name__ == '__main__':
-    main()

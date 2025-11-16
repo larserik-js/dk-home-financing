@@ -2,8 +2,8 @@ import sys
 
 import numpy as np
 
-from utils import MonthlySequence, YearlySequence, TotalValues
-import tax
+from src.utils import MonthlySequence, YearlySequence, TotalValues
+from src import tax
 
 
 class _RealkreditLoanFees:
