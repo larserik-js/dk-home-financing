@@ -1,47 +1,38 @@
-_LOAN_AMOUNT = 220000
-_YEARS = 15
-_INTEREST = 0.04
+from functools import cached_property
 
 
-class Loan:
-    def __init__(self):
+class _Loan:
+    def __init__(self, amount, n_years, interest_rate):
+        self.amount = amount
+        self._n_years = n_years
+        self._interest_rate = interest_rate
         self._months_per_year = 12
-        self._monthly_rate = self._calc_monthly_rate()
-        self._total_months = self._calc_total_months()
-        self._monthly_payment = self._calc_monthly_payment()
 
-    def _calc_monthly_rate(self):
-        return _INTEREST / self._months_per_year
+    @cached_property
+    def monthly_rate(self):
+        return self._interest_rate / self._months_per_year
 
-    def _calc_total_months(self):
-        return _YEARS * self._months_per_year
+    @cached_property
+    def total_months(self):
+        return self._n_years * self._months_per_year
 
-    def _calc_monthly_payment(self):
-        monthly_payment = _LOAN_AMOUNT * (
-            (self._monthly_rate * (1 + self._monthly_rate)**self._total_months)
-            / ((1 + self._monthly_rate)**self._total_months - 1)
+    @cached_property
+    def monthly_payment(self):
+        monthly_payment = self.amount * (
+            (self.monthly_rate * (1 + self.monthly_rate)**self.total_months)
+            / ((1 + self.monthly_rate)**self.total_months - 1)
         )
 
         return monthly_payment
-    
-    def get_monthly_rate(self):
-        return self._monthly_rate
-    
-    def get_total_months(self):
-        return self._total_months
-
-    def get_monthly_payment(self):
-        return self._monthly_payment
 
 
-def calc_and_print_amortization(loan):
-    monthly_payment = loan.get_monthly_payment()
+def _calc_and_print_amortization(loan):
+    monthly_payment = loan.monthly_payment
     print(f'Monthly payment: {monthly_payment:.2f}')
 
-    remaining_amount = _LOAN_AMOUNT
-    monthly_rate = loan.get_monthly_rate()
-    for month in range(1, loan.get_total_months() + 1):
-        interest = remaining_amount * monthly_rate
+    remaining_amount = loan.amount
+    for month in range(1, loan.total_months + 1):
+        interest = remaining_amount * loan.monthly_rate
         principal = monthly_payment - interest
 
         remaining_amount -= monthly_payment
@@ -51,3 +42,13 @@ def calc_and_print_amortization(loan):
             f'{month}: {principal:.2f} (principal) + {interest:.2f} (interest) '
             f'= {monthly_payment:.2f} (total)'
         )
+
+
+def _main():
+    loan = _Loan(amount=220000, n_years=15, interest_rate=0.04)
+
+    _calc_and_print_amortization(loan)
+
+
+if __name__ == '__main__':
+    _main()
