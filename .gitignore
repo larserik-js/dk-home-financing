@@ -3,7 +3,7 @@ env-pe/
 .DS_store
 .env
 .vscode/
-my_package.egg-info
+src/personal_economy.egg-info
 
 data/*
 !data/company_urls.txt

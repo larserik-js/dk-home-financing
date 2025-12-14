@@ -2,7 +2,7 @@ import argparse
 
 import matplotlib.pyplot as plt
 
-from src import home_financing, utils
+from personal_economy import home_financing, utils
 
 
 def _get_params():
