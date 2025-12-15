@@ -1,0 +1,21 @@
+[project]
+name = "personal-economy"
+version = "0.1.0"
+description = "Library and tools for personal economy and finance."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "bs4>=0.0.2",
+    "lxml>=6.0.2",
+    "matplotlib>=3.10.8",
+    "numpy>=2.3.5",
+    "openpyxl>=3.1.5",
+    "pandas>=2.3.3",
+    "python-dotenv>=1.2.1",
+    "requests>=2.32.5",
+    "scipy>=1.16.3",
+]
+
+[build-system]
+requires = ["setuptools>=42", "wheel"]
+build-backend = "setuptools.build_meta"

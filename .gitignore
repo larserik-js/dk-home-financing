@@ -1,5 +1,4 @@
 __pycache__/
-env-pe/
 .DS_store
 .env
 .vscode/
@@ -9,4 +8,3 @@ data/*
 !data/company_urls.txt
 !data/person1.xlsx
 !data/person2.xlsx
-
