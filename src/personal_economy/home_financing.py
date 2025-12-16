@@ -2,6 +2,7 @@ import sys
 
 import numpy as np
 
+from .amortization import AmortizedLoan
 from .utils import MonthlySequence, YearlySequence, TotalValues
 from . import tax
 
@@ -106,64 +107,6 @@ class _RealkreditLoan:
     @property
     def eff_interest_rate(self):
         return self._eff_interest_rate
-
-
-class _AmortizedLoan(MonthlySequence):
-    def __init__(self, init_principal, eff_interest_rate, loan_duration):
-        super().__init__(loan_duration)
-        self._init_principal = init_principal
-        self._eff_interest_rate = eff_interest_rate
-        self._loan_duration = loan_duration
-        self._monthly_interest_rate = self._calc_monthly_interest_rate()
-        self._total_months = loan_duration * 12
-        self._monthly_payment = self._calc_monthly_payment()
-        self._payment_schedule = self._calc_payment_schedule()
-        self._values = self._calc_values()
-
-    def _calc_monthly_interest_rate(self):
-        monthly_interest_rate = self._eff_interest_rate / 12
-        return monthly_interest_rate
-
-    def _calc_monthly_payment(self):
-        monthly_payment = self._init_principal * (
-            (self._monthly_interest_rate *
-             (1 + self._monthly_interest_rate)**self._total_months)
-            / ((1 + self._monthly_interest_rate)** self._total_months - 1)
-        )
-        return monthly_payment
-
-    def _calc_payment_schedule(self):
-        principal_values = np.zeros_like(self._ts)
-        interest_values = np.zeros_like(self._ts)
-
-        remaining_principal = self._init_principal
-
-        for month in range(self._total_months):
-            interest = remaining_principal * self._monthly_interest_rate
-            principal = self._monthly_payment - interest
-
-            principal_values[month + 1] = principal
-            interest_values[month + 1] = interest
-
-            remaining_principal -= principal
-
-        total_values = principal_values + interest_values
-        payment_schedule = {
-            'principal_values': principal_values,
-            'interest_values': interest_values,
-            'total_values': total_values
-        }
-
-        return payment_schedule
-
-    @property
-    def payment_schedule(self):
-        return self._payment_schedule
-
-    def _calc_values(self):
-        principal_vals = self._payment_schedule['principal_values']
-        remaining_debt_vals = principal_vals.cumsum() - principal_vals.sum()
-        return remaining_debt_vals
 
 
 def _calc_cash_after_loan(init_cash, realkredit_loan):
@@ -326,7 +269,7 @@ def calc_output(params):
     realkredit_loan = _RealkreditLoan(
         params['loan_amount'], params['home_price'], params['loan_interest_rate']
     )
-    amortized_loan = _AmortizedLoan(
+    amortized_loan = AmortizedLoan(
         realkredit_loan.init_principal, realkredit_loan.eff_interest_rate,
         params['loan_duration']
     )
