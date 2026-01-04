@@ -1,6 +1,7 @@
 import pathlib
 
 import numpy as np
+import yaml
 
 
 class DirsFiles:
@@ -20,3 +21,9 @@ class ReadTxt:
         )
 
         return data
+
+
+def get_diversification_weights_from_yaml(yaml_file):
+    with open(yaml_file, 'r') as f:
+        weights = yaml.safe_load(f)
+    return weights
