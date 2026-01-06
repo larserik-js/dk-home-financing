@@ -7,7 +7,7 @@ from bs4 import BeautifulSoup
 import pandas as pd
 
 
-def fetch_html(area: int, property_type: int, data_type: int) -> BeautifulSoup:
+def _fetch_html(area: int, property_type: int, data_type: int) -> BeautifulSoup:
     """
     Fetches the result HTML page from Boliga with given parameters
     and returns a BeautifulSoup object.
@@ -22,7 +22,7 @@ def fetch_html(area: int, property_type: int, data_type: int) -> BeautifulSoup:
     return BeautifulSoup(response.text, 'html.parser')
 
 
-def find_section_heading(soup: BeautifulSoup) -> BeautifulSoup:
+def _find_section_heading(soup: BeautifulSoup) -> BeautifulSoup:
     """
     Find the <h3> heading for the target section:
     Something like 'Udvikling i ...'.
@@ -33,14 +33,20 @@ def find_section_heading(soup: BeautifulSoup) -> BeautifulSoup:
     raise RuntimeError('Could not find section <h3> containing "Udvikling i"')
 
 
-def parse_header_row(header_span: BeautifulSoup) -> List[str]:
+def _extract_area_name(heading):
+    area_name = heading.text.split(' for ', 1)[1]
+    area_name = area_name.rstrip()
+    return area_name
+
+
+def _parse_header_row(header_span: BeautifulSoup) -> List[str]:
     """
     Extracts the column names from the header <span>.
     """
     return [elem.get_text(strip=True) for elem in header_span.find_all()]
 
 
-def parse_data_rows(header_span: BeautifulSoup) -> List[List[str]]:
+def _parse_data_rows(header_span: BeautifulSoup) -> List[List[str]]:
     """
     Extracts all rows after the header <span>.
     Rows are in subsequent <div> elements until the next <h3>.
@@ -63,7 +69,7 @@ def parse_data_rows(header_span: BeautifulSoup) -> List[List[str]]:
     return rows
 
 
-def fetch_boliga_price_dev(
+def _fetch_boliga_price_dev(
         area: int,
         property_type: int,
         data_type: int
@@ -72,18 +78,21 @@ def fetch_boliga_price_dev(
     Fetches and structures the 'Udvikling i ...' data from Boliga.
     Returns a list of rows, where each row is a list of cell values.
     """
-    soup = fetch_html(area, property_type, data_type)
+    soup = _fetch_html(area, property_type, data_type)
 
-    heading = find_section_heading(soup)
+    heading = _find_section_heading(soup)
+    area = _extract_area_name(heading)
+
     header_span = heading.find_next('span')
-
     if header_span is None:
         raise RuntimeError('Could not find the header <span> after <h3>.')
 
-    header = parse_header_row(header_span)
-    rows = parse_data_rows(header_span)
+    header = _parse_header_row(header_span)
+    rows = _parse_data_rows(header_span)
 
-    return [header] + rows
+    header_and_rows = [header] + rows
+
+    return area, header_and_rows
 
 
 def _is_eligible(row, pattern):
@@ -95,6 +104,23 @@ def _filter_rows(rows):
     pattern = re.compile(r'^\d\.\s[a-z]{2}\s\d{4}$')
     filtered_rows = [row for row in rows if _is_eligible(row, pattern)]
     return filtered_rows
+
+
+def _make_df(area_code, property_type, data_type):
+    area, table_rows = _fetch_boliga_price_dev(
+        area_code, property_type, data_type
+    )
+
+    filtered_rows = _filter_rows(table_rows)
+
+    df = pd.DataFrame(filtered_rows)
+
+    df = df.loc[:, (df != '').any()]
+    df.columns = [
+        'Periode', 'Pris pr. m2', 'Ændring', 'Ændring 1 år',
+        'Ændring siden 1992'
+    ]
+    return area, df
 
 
 def _extract_year(period_str):
@@ -123,20 +149,6 @@ def _calc_avg_yearly_change_pct(total_change_pct, n_years):
     return avg_yearly_change_pct
 
 
-def _run(area, area_code, property_type, data_type):
-    table_rows = fetch_boliga_price_dev(area_code, property_type, data_type)
-    filtered_rows = _filter_rows(table_rows)
-
-    df = pd.DataFrame(filtered_rows)
-
-    df = df.loc[:, (df != '').any()]
-    df.columns = [
-        'Periode', 'Pris pr. m2', 'Ændring', 'Ændring 1 år',
-        'Ændring siden 1992'
-    ]
-    return (area, df)
-    
-
 def _calc_and_display_returns(dfs_by_area):
     for area, df in dfs_by_area.items():
         n_years = _get_n_years(df)
@@ -153,13 +165,12 @@ def _calc_and_display_returns(dfs_by_area):
         )
 
 
-
-def _run_with_threads(codes_by_area, property_type, data_type):
+def _run_with_threads(postal_codes, property_type, data_type):
     with ThreadPoolExecutor() as executor:
         futures = []
-        for area, area_code in codes_by_area.items():
+        for postal_code in postal_codes:
             futures.append(
-                executor.submit(_run, area, area_code, property_type, data_type)
+                executor.submit(_make_df, postal_code, property_type, data_type)
             )
         results = [f.result() for f in futures]
 
@@ -169,19 +180,12 @@ def _run_with_threads(codes_by_area, property_type, data_type):
 
 
 def main():
-    codes_by_area = {'Hele landet': 72000,
-             '9400 Nørresundby': 29400,
-             '2000 Frederiksberg': 22000,
-             '2100 København Ø': 22100,
-             '2200 København N': 22200,
-             '2300 København S': 22300,
-             '2900 Hellerup': 22900,
-             'Gentofte kommune': 77157}
+    postal_codes = [72000, 29400, 22000, 22100, 22200, 22300, 22900, 77157]
 
     property_type = 1 # 0 = parcelhuse, 1 = ejerlejligheder
     data_type = 0
 
-    dfs_by_area = _run_with_threads(codes_by_area, property_type, data_type)
+    dfs_by_area = _run_with_threads(postal_codes, property_type, data_type)
 
     _calc_and_display_returns(dfs_by_area)
 
