@@ -1,24 +1,45 @@
 from concurrent.futures import ThreadPoolExecutor
+from functools import cached_property
+import hashlib
+import os
+import pathlib
 import re
 import requests
+import time
 from typing import List
 
 from bs4 import BeautifulSoup
 import pandas as pd
+from platformdirs import user_cache_dir
 
 
-def _fetch_html(area: int, property_type: int, data_type: int) -> BeautifulSoup:
-    """
-    Fetches the result HTML page from Boliga with given parameters
-    and returns a BeautifulSoup object.
-    """
-    url = 'https://www.boliga.dk/boligpriser/resultater'
-    params = {'area': area, 'type': property_type, 'data': data_type}
-    headers = {'User-Agent': 'Mozilla/5.0'}
+class _Cache:
+    def __init__(self, ttl_days):
+        self._ttl_seconds = ttl_days * 86400
 
-    response = requests.get(url, params=params, headers=headers)
+    @cached_property
+    def cache_dir(self):
+        cache_dir = pathlib.Path(user_cache_dir('personal_economy'))
+        cache_dir.mkdir(exist_ok=True)
+        return cache_dir
+
+    def make_cache_path(self, cache_key_source):
+        cache_key = hashlib.sha256(cache_key_source.encode()).hexdigest()
+        cache_path = self.cache_dir / f'{cache_key}.parquet'
+        return cache_path
+
+    def is_fresh(self, cache_path):
+            if not cache_path.exists():
+                return False
+            mtime = os.path.getmtime(cache_path)
+            return (time.time() - mtime) < self._ttl_seconds
+
+
+def _fetch_html(prepared_req: requests.models.PreparedRequest) -> BeautifulSoup:
+    with requests.Session() as session:
+        response = session.send(prepared_req)
+
     response.raise_for_status()
-
     return BeautifulSoup(response.text, 'html.parser')
 
 
@@ -70,18 +91,16 @@ def _parse_data_rows(header_span: BeautifulSoup) -> List[List[str]]:
 
 
 def _fetch_boliga_price_dev(
-        area: int,
-        property_type: int,
-        data_type: int
+        prepared_req: requests.models.PreparedRequest
     ) -> List[List[str]]:
     """
     Fetches and structures the 'Udvikling i ...' data from Boliga.
     Returns a list of rows, where each row is a list of cell values.
     """
-    soup = _fetch_html(area, property_type, data_type)
+    soup = _fetch_html(prepared_req)
 
     heading = _find_section_heading(soup)
-    area = _extract_area_name(heading)
+    area_name = _extract_area_name(heading)
 
     header_span = heading.find_next('span')
     if header_span is None:
@@ -92,7 +111,7 @@ def _fetch_boliga_price_dev(
 
     header_and_rows = [header] + rows
 
-    return area, header_and_rows
+    return area_name, header_and_rows
 
 
 def _is_eligible(row, pattern):
@@ -106,10 +125,8 @@ def _filter_rows(rows):
     return filtered_rows
 
 
-def _make_df(area_code, property_type, data_type):
-    area, table_rows = _fetch_boliga_price_dev(
-        area_code, property_type, data_type
-    )
+def _fetch_and_prepare_df(prepared_req):
+    area_name, table_rows = _fetch_boliga_price_dev(prepared_req)
 
     filtered_rows = _filter_rows(table_rows)
 
@@ -120,7 +137,29 @@ def _make_df(area_code, property_type, data_type):
         'Periode', 'Pris pr. m2', 'Ændring', 'Ændring 1 år',
         'Ændring siden 1992'
     ]
-    return area, df
+    df.attrs['area_name'] = area_name
+    return df
+
+
+def _get_df(area_code, property_type, data_type, cache):
+    params = {'area': area_code, 'type': property_type, 'data': data_type}
+    headers = {'User-Agent': 'Mozilla/5.0'}
+    req = requests.Request(
+        'GET',
+        'https://www.boliga.dk/boligpriser/resultater',
+        params=params,
+        headers=headers,
+    )
+
+    prepared_req = req.prepare()
+    cache_key_source = prepared_req.url
+    cache_path = cache.make_cache_path(cache_key_source)
+    if cache.is_fresh(cache_path):
+        df = pd.read_parquet(cache_path)
+    else:
+        df = _fetch_and_prepare_df(prepared_req)
+        df.to_parquet(cache_path)
+    return df
 
 
 def _extract_year(period_str):
@@ -149,8 +188,8 @@ def _calc_avg_yearly_change_pct(total_change_pct, n_years):
     return avg_yearly_change_pct
 
 
-def _calc_and_display_returns(dfs_by_area):
-    for area, df in dfs_by_area.items():
+def _calc_and_display_returns(dfs):
+    for df in dfs:
         n_years = _get_n_years(df)
 
         total_change_pct = _get_total_change_pct(df)
@@ -159,24 +198,24 @@ def _calc_and_display_returns(dfs_by_area):
         )
 
         print(
-            f'{area}'.ljust(20) 
+            f'{df.attrs['area_name']}'.ljust(20)
             + f'{avg_yearly_change_pct:.3f} %'.ljust(10)
             + f'{total_change_pct:.3f} %'.rjust(10)
         )
 
 
-def _run_with_threads(postal_codes, property_type, data_type):
+def _run_with_threads(postal_codes, property_type, data_type, cache):
     with ThreadPoolExecutor() as executor:
         futures = []
         for postal_code in postal_codes:
             futures.append(
-                executor.submit(_make_df, postal_code, property_type, data_type)
+                executor.submit(
+                    _get_df, postal_code, property_type, data_type, cache
+                )
             )
-        results = [f.result() for f in futures]
+        dfs = [f.result() for f in futures]
 
-    dfs_by_area = dict(results)
-
-    return dfs_by_area
+    return dfs
 
 
 def main():
@@ -185,9 +224,10 @@ def main():
     property_type = 1 # 0 = parcelhuse, 1 = ejerlejligheder
     data_type = 0
 
-    dfs_by_area = _run_with_threads(postal_codes, property_type, data_type)
+    cache = _Cache(ttl_days=1)
+    dfs = _run_with_threads(postal_codes, property_type, data_type, cache)
 
-    _calc_and_display_returns(dfs_by_area)
+    _calc_and_display_returns(dfs)
 
 
 if __name__ == '__main__':
