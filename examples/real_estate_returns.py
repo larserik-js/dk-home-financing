@@ -131,7 +131,7 @@ class DataFrameBuilder:
         self._area_name = area_name
         self._property_type_idx = property_type_idx
         self._property_types = [
-            'parcel- og rækkehus', 'ejerlejligheder', 'fritidshuse'
+            'parcel- og rækkehuse', 'ejerlejligheder', 'fritidshuse'
         ]
         self._filtered_rows = filtered_rows
 
@@ -189,6 +189,21 @@ def _get_df(area_code, property_type_idx, cache):
     return df
 
 
+def _run_with_threads(postal_codes, property_type_inds, cache):
+    with ThreadPoolExecutor() as executor:
+        futures = []
+        for postal_code in postal_codes:
+            for property_type_idx in property_type_inds:
+                futures.append(
+                    executor.submit(
+                        _get_df, postal_code, property_type_idx, cache
+                    )
+                )
+        dfs = [f.result() for f in futures]
+
+    return dfs
+
+
 def _get_valid_latest_idx(df):
     n_tries = 10
     max_i = min(n_tries, len(df))
@@ -226,39 +241,49 @@ def _calc_avg_yearly_change_pct(total_change_pct, n_years):
     return avg_yearly_change_pct
 
 
-def _calc_and_display_returns(dfs):
+def _calc_returns(df, latest_idx):
+    total_change_pct = _get_total_change_pct(df, latest_idx)
+    n_years = _get_n_years(df, latest_idx)
+    avg_yearly_change_pct = _calc_avg_yearly_change_pct(
+        total_change_pct, n_years
+    )
+    return avg_yearly_change_pct, total_change_pct
+
+
+def _get_display_entries(dfs):
+    display_entries = []
+
     for df in dfs:
         try:
             latest_idx = _get_valid_latest_idx(df)
         except ValueError:
             continue
 
-        total_change_pct = _get_total_change_pct(df, latest_idx)
-        n_years = _get_n_years(df, latest_idx)
-        avg_yearly_change_pct = _calc_avg_yearly_change_pct(
-            total_change_pct, n_years
-        )
+        avg_yearly_change_pct, total_change_pct = _calc_returns(df, latest_idx)
 
+        display_entry = {
+            'area_name': df.attrs['area_name'],
+            'property_type': df.attrs['property_type'],
+            'avg_yearly_change_pct': avg_yearly_change_pct,
+            'total_change_pct': total_change_pct
+        }
+
+        display_entries.append(display_entry)
+
+    display_entries.sort(
+        key=lambda entry: entry['avg_yearly_change_pct'], reverse=True
+    )
+
+    return display_entries
+
+
+def _display(display_entries):
+    for entry in display_entries:
         print(
-            f'{df.attrs['area_name']} ({df.attrs['property_type']})'.ljust(45)
-            + f'{avg_yearly_change_pct:.3f} %'.ljust(10)
-            + f'{total_change_pct:.3f} %'.rjust(10)
+            f'{entry['area_name']} ({entry['property_type']})'.ljust(45)
+            + f'{entry['avg_yearly_change_pct']:.3f} %'.ljust(10)
+            + f'{entry['total_change_pct']:.3f} %'.rjust(10)
         )
-
-
-def _run_with_threads(postal_codes, property_type_inds, cache):
-    with ThreadPoolExecutor() as executor:
-        futures = []
-        for postal_code in postal_codes:
-            for property_type_idx in property_type_inds:
-                futures.append(
-                    executor.submit(
-                        _get_df, postal_code, property_type_idx, cache
-                    )
-                )
-        dfs = [f.result() for f in futures]
-
-    return dfs
 
 
 def main():
@@ -268,7 +293,8 @@ def main():
     cache = _Cache(ttl_days=1)
     dfs = _run_with_threads(postal_codes, property_type_inds, cache)
 
-    _calc_and_display_returns(dfs)
+    display_entries = _get_display_entries(dfs)
+    _display(display_entries)
 
 
 if __name__ == '__main__':
