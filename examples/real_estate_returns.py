@@ -125,24 +125,50 @@ def _filter_rows(rows):
     return filtered_rows
 
 
-def _fetch_and_prepare_df(prepared_req):
+class DataFrameBuilder:
+    def __init__(self, area_name, property_type_idx, filtered_rows):
+        self._area_name = area_name
+        self._property_type_idx = property_type_idx
+        self._property_types = [
+            'parcel- og rækkehus', 'ejerlejligheder', 'fritidshuse'
+        ]
+        self._filtered_rows = filtered_rows
+
+    def _process_df(self):
+        df = pd.DataFrame(self._filtered_rows)
+        df = df.loc[:, (df != '').any()]
+        df.columns = [
+            'Periode', 'Pris pr. m2', 'Ændring', 'Ændring 1 år',
+            'Ændring siden 1992'
+        ]
+        return df
+
+    def _attach_metadata(self, processed_df):
+        processed_df.attrs['area_name'] = self._area_name
+        processed_df.attrs['property_type'] = self._property_types[
+            self._property_type_idx
+        ]
+
+    @cached_property
+    def prepared_df(self):
+        df = self._process_df()
+        self._attach_metadata(df)
+        return df
+
+
+def _fetch_df(prepared_req, property_type_idx):
     area_name, table_rows = _fetch_boliga_price_dev(prepared_req)
-
     filtered_rows = _filter_rows(table_rows)
-
-    df = pd.DataFrame(filtered_rows)
-
-    df = df.loc[:, (df != '').any()]
-    df.columns = [
-        'Periode', 'Pris pr. m2', 'Ændring', 'Ændring 1 år',
-        'Ændring siden 1992'
-    ]
-    df.attrs['area_name'] = area_name
+    df_builder = DataFrameBuilder(
+        area_name, property_type_idx, filtered_rows
+    )
+    df = df_builder.prepared_df
     return df
 
 
-def _get_df(area_code, property_type, data_type, cache):
-    params = {'area': area_code, 'type': property_type, 'data': data_type}
+def _get_df(area_code, property_type_idx, cache):
+    # 'data': 0 = pris pr. m2; 1 = antal handler
+    params = {'area': area_code, 'type': property_type_idx, 'data': 0}
     headers = {'User-Agent': 'Mozilla/5.0'}
     req = requests.Request(
         'GET',
@@ -157,7 +183,7 @@ def _get_df(area_code, property_type, data_type, cache):
     if cache.is_fresh(cache_path):
         df = pd.read_parquet(cache_path)
     else:
-        df = _fetch_and_prepare_df(prepared_req)
+        df = _fetch_df(prepared_req, property_type_idx)
         df.to_parquet(cache_path)
     return df
 
@@ -198,21 +224,22 @@ def _calc_and_display_returns(dfs):
         )
 
         print(
-            f'{df.attrs['area_name']}'.ljust(20)
+            f'{df.attrs['area_name']} ({df.attrs['property_type']})'.ljust(45)
             + f'{avg_yearly_change_pct:.3f} %'.ljust(10)
             + f'{total_change_pct:.3f} %'.rjust(10)
         )
 
 
-def _run_with_threads(postal_codes, property_type, data_type, cache):
+def _run_with_threads(postal_codes, property_type_inds, cache):
     with ThreadPoolExecutor() as executor:
         futures = []
         for postal_code in postal_codes:
-            futures.append(
-                executor.submit(
-                    _get_df, postal_code, property_type, data_type, cache
+            for property_type_idx in property_type_inds:
+                futures.append(
+                    executor.submit(
+                        _get_df, postal_code, property_type_idx, cache
+                    )
                 )
-            )
         dfs = [f.result() for f in futures]
 
     return dfs
@@ -220,12 +247,10 @@ def _run_with_threads(postal_codes, property_type, data_type, cache):
 
 def main():
     postal_codes = [72000, 29400, 22000, 22100, 22200, 22300, 22900, 77157]
-
-    property_type = 1 # 0 = parcelhuse, 1 = ejerlejligheder
-    data_type = 0
+    property_type_inds = [0, 1]
 
     cache = _Cache(ttl_days=1)
-    dfs = _run_with_threads(postal_codes, property_type, data_type, cache)
+    dfs = _run_with_threads(postal_codes, property_type_inds, cache)
 
     _calc_and_display_returns(dfs)
 
