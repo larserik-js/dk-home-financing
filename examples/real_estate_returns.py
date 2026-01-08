@@ -14,6 +14,14 @@ import pandas as pd
 from platformdirs import user_cache_dir
 
 
+def _get_area_codes() -> np.ndarray:
+    # Values in range 1000-1999
+    postal_codes = np.arange(21000, 30000, 1)
+    commune_identifiers = np.arange(71000, 80000, 1)
+    area_codes = np.concatenate([postal_codes, commune_identifiers])
+    return area_codes
+
+
 class _Cache:
     def __init__(self, ttl_days):
         self._ttl_seconds = ttl_days * 86400
@@ -30,17 +38,16 @@ class _Cache:
         return cache_path
 
     def is_fresh(self, cache_path):
-            if not cache_path.exists():
-                return False
-            mtime = os.path.getmtime(cache_path)
-            return (time.time() - mtime) < self._ttl_seconds
+        if not cache_path.exists():
+            return False
+        mtime = os.path.getmtime(cache_path)
+        return (time.time() - mtime) < self._ttl_seconds
 
 
 def _fetch_html(prepared_req: requests.models.PreparedRequest) -> BeautifulSoup:
     with requests.Session() as session:
         response = session.send(prepared_req)
-
-    response.raise_for_status()
+        response.raise_for_status()
     return BeautifulSoup(response.text, 'html.parser')
 
 
@@ -136,12 +143,17 @@ class DataFrameBuilder:
         self._filtered_rows = filtered_rows
 
     def _process_df(self):
-        df = pd.DataFrame(self._filtered_rows)
-        df = df.loc[:, (df != '').any()]
-        df.columns = [
+        columns = [
             'Periode', 'Pris pr. m2', 'Ændring', 'Ændring 1 år',
             'Ændring siden 1992'
         ]
+
+        if not self._filtered_rows:
+            return pd.DataFrame(columns=columns)
+        else:
+            df = pd.DataFrame(self._filtered_rows)
+            df = df.loc[:, (df != '').any()]
+            df.columns = columns
         return df
 
     def _attach_metadata(self, processed_df):
@@ -159,6 +171,11 @@ class DataFrameBuilder:
 
 def _fetch_df(prepared_req, property_type_idx):
     area_name, table_rows = _fetch_boliga_price_dev(prepared_req)
+    if len(area_name) == 0:
+        raise Exception(
+            f'No data found for area_code={area_name}, ' +
+            f'property_type_idx={property_type_idx}'
+        )
     filtered_rows = _filter_rows(table_rows)
     df_builder = DataFrameBuilder(
         area_name, property_type_idx, filtered_rows
@@ -181,25 +198,35 @@ def _get_df(area_code, property_type_idx, cache):
     prepared_req = req.prepare()
     cache_key_source = prepared_req.url
     cache_path = cache.make_cache_path(cache_key_source)
-    if cache.is_fresh(cache_path):
-        df = pd.read_parquet(cache_path)
+    failed_marker = cache_path.with_suffix('.failed')
+
+    if failed_marker.exists():
+        return None
     else:
-        df = _fetch_df(prepared_req, property_type_idx)
-        df.to_parquet(cache_path)
-    return df
+        if cache.is_fresh(cache_path):
+            df = pd.read_parquet(cache_path)
+            return df
+        else:
+            try:
+                df = _fetch_df(prepared_req, property_type_idx)
+                df.to_parquet(cache_path)
+                return df
+            except _FetchError:
+                failed_marker.touch()
+                return None
 
 
-def _run_with_threads(postal_codes, property_type_inds, cache):
+def _run_with_threads(area_codes, property_type_inds, cache):
     with ThreadPoolExecutor() as executor:
         futures = []
-        for postal_code in postal_codes:
+        for area_code in area_codes:
             for property_type_idx in property_type_inds:
                 futures.append(
                     executor.submit(
-                        _get_df, postal_code, property_type_idx, cache
+                        _get_df, area_code, property_type_idx, cache
                     )
                 )
-        dfs = [f.result() for f in futures]
+        dfs = [res for res in (f.result() for f in futures) if res is not None]
 
     return dfs
 
@@ -287,11 +314,11 @@ def _display(display_entries):
 
 
 def main():
-    postal_codes = [72000, 29400, 22000, 22100, 22200, 22300, 22900, 77157]
+    area_codes = _get_area_codes()
     property_type_inds = [0, 1]
 
-    cache = _Cache(ttl_days=1)
-    dfs = _run_with_threads(postal_codes, property_type_inds, cache)
+    cache = _Cache(ttl_days=30)
+    dfs = _run_with_threads(area_codes, property_type_inds, cache)
 
     display_entries = _get_display_entries(dfs)
     _display(display_entries)
