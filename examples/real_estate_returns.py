@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+import csv
 from functools import cached_property
 import hashlib
 import os
@@ -277,8 +278,8 @@ def _calc_returns(df, latest_idx):
     return avg_yearly_change_pct, total_change_pct
 
 
-def _get_display_entries(dfs):
-    display_entries = []
+def _get_return_data(dfs):
+    return_data = []
 
     for df in dfs:
         try:
@@ -288,29 +289,31 @@ def _get_display_entries(dfs):
 
         avg_yearly_change_pct, total_change_pct = _calc_returns(df, latest_idx)
 
-        display_entry = {
-            'area_name': df.attrs['area_name'],
-            'property_type': df.attrs['property_type'],
-            'avg_yearly_change_pct': avg_yearly_change_pct,
-            'total_change_pct': total_change_pct
+        table_entry = {
+            'Area name': df.attrs['area_name'],
+            'Property type': df.attrs['property_type'],
+            'Average annual change (%)': round(avg_yearly_change_pct, 2),
+            'Total change (%)': round(total_change_pct, 2)
         }
 
-        display_entries.append(display_entry)
+        return_data.append(table_entry)
 
-    display_entries.sort(
-        key=lambda entry: entry['avg_yearly_change_pct'], reverse=True
+    return_data.sort(
+        key=lambda entry: entry['Average annual change (%)'], reverse=True
     )
 
-    return display_entries
+    return return_data
 
 
-def _display(display_entries):
-    for entry in display_entries:
-        print(
-            f'{entry['area_name']} ({entry['property_type']})'.ljust(45)
-            + f'{entry['avg_yearly_change_pct']:.3f} %'.ljust(10)
-            + f'{entry['total_change_pct']:.3f} %'.rjust(10)
-        )
+def _save_table(return_data):
+    keys = return_data[0].keys()
+
+    output_dir = pathlib.Path('outputs')
+    output_dir.mkdir(exist_ok=True)
+    with open(output_dir / 'real_estate_returns.csv', 'w', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=keys)
+        writer.writeheader()
+        writer.writerows(return_data)
 
 
 def main():
@@ -320,8 +323,8 @@ def main():
     cache = _Cache(ttl_days=30)
     dfs = _run_with_threads(area_codes, property_type_inds, cache)
 
-    display_entries = _get_display_entries(dfs)
-    _display(display_entries)
+    return_data = _get_return_data(dfs)
+    _save_table(return_data)
 
 
 if __name__ == '__main__':
