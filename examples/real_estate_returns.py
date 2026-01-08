@@ -9,6 +9,7 @@ import time
 from typing import List
 
 from bs4 import BeautifulSoup
+import numpy as np
 import pandas as pd
 from platformdirs import user_cache_dir
 
@@ -188,24 +189,35 @@ def _get_df(area_code, property_type_idx, cache):
     return df
 
 
-def _extract_year(period_str):
-    return int(period_str[-4:])
+def _get_valid_latest_idx(df):
+    n_tries = 10
+    max_i = min(n_tries, len(df))
+
+    for i in range(max_i):
+        price = float(df['Pris pr. m2'].iloc[i])
+        if not np.isclose(price, 0.0):
+            return i
+    raise ValueError
 
 
-def _get_n_years(df):
-    periods = df['Periode']
-    first_year = _extract_year(periods.iloc[-1])
-    last_year = _extract_year(periods.iloc[0])
-    n_years = last_year - first_year
-    return n_years
-
-
-def _get_total_change_pct(df):
-    total_change_pct = df['Ændring siden 1992'].iloc[0]
+def _get_total_change_pct(df, latest_idx):
+    total_change_pct = df['Ændring siden 1992'].iloc[latest_idx]
     # Remove ' %'
     total_change_pct = total_change_pct[:-2]
     total_change_pct = float(total_change_pct)
     return total_change_pct
+
+
+def _extract_year(period_str):
+    return int(period_str[-4:])
+
+
+def _get_n_years(df, latest_idx):
+    periods = df['Periode']
+    first_year = _extract_year(periods.iloc[-1])
+    last_year = _extract_year(periods.iloc[latest_idx])
+    n_years = last_year - first_year
+    return n_years
 
 
 def _calc_avg_yearly_change_pct(total_change_pct, n_years):
@@ -216,9 +228,13 @@ def _calc_avg_yearly_change_pct(total_change_pct, n_years):
 
 def _calc_and_display_returns(dfs):
     for df in dfs:
-        n_years = _get_n_years(df)
+        try:
+            latest_idx = _get_valid_latest_idx(df)
+        except ValueError:
+            continue
 
-        total_change_pct = _get_total_change_pct(df)
+        total_change_pct = _get_total_change_pct(df, latest_idx)
+        n_years = _get_n_years(df, latest_idx)
         avg_yearly_change_pct = _calc_avg_yearly_change_pct(
             total_change_pct, n_years
         )
