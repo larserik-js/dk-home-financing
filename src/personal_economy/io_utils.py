@@ -23,7 +23,17 @@ class ReadTxt:
         return data
 
 
-def get_diversification_weights_from_yaml(yaml_file):
+def _read_yaml(yaml_file):
     with open(yaml_file, 'r') as f:
-        weights = yaml.safe_load(f)
+        file_contents = yaml.safe_load(f)
+    return file_contents
+
+
+def get_diversification_weights_from_yaml(yaml_file):
+    weights = _read_yaml(yaml_file)
     return weights
+
+
+def get_bond_cfg_from_yaml(yaml_file):
+    bond = _read_yaml(yaml_file)
+    return bond
