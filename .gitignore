@@ -5,7 +5,6 @@ __pycache__/
 src/personal_economy.egg-info
 
 data/*
-!data/company_urls.txt
 !data/person1.xlsx
 !data/person2.xlsx
 

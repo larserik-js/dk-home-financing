@@ -6,10 +6,9 @@ import yaml
 
 class DirsFiles:
     data_dir = pathlib.Path(__file__).parent.parent.parent / 'data'
-    company_urls = data_dir / 'company_urls.txt'
 
 
-class ReadTxt:
+class _ReadTxt:
     def __init__(self, fname_):
         self.fname = fname_
 
@@ -21,6 +20,12 @@ class ReadTxt:
         )
 
         return data
+
+
+def get_urls_by_company(input_path):
+    input_data = _ReadTxt(fname_=input_path)
+    urls_by_company = input_data.get_data()
+    return urls_by_company
 
 
 def _read_yaml(yaml_file):
