@@ -4,8 +4,4 @@ __pycache__/
 .vscode/
 src/personal_economy.egg-info
 
-data/*
-!data/person1.xlsx
-!data/person2.xlsx
-
 outputs/

@@ -1,16 +1,16 @@
-import pathlib
-
 import numpy as np
+import pandas as pd
 import yaml
-
-
-class DirsFiles:
-    data_dir = pathlib.Path(__file__).parent.parent.parent / 'data'
 
 
 def get_urls_by_company(input_path):
     urls_by_company = np.loadtxt(fname=input_path, dtype=str, delimiter=',')
     return urls_by_company
+
+
+def _get_assets_df_from_xlsx(input_path):
+    df = pd.read_excel(input_path)
+    return df
 
 
 def _read_yaml(yaml_file):
