@@ -8,7 +8,7 @@ def get_urls_by_company(input_path):
     return urls_by_company
 
 
-def _get_assets_df_from_xlsx(input_path):
+def get_assets_df_from_xlsx(input_path):
     df = pd.read_excel(input_path)
     return df
 
