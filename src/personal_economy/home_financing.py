@@ -1,9 +1,13 @@
+from dataclasses import dataclass
 import sys
 
+import matplotlib.pyplot as plt
 import numpy as np
 
 from .amortization import AmortizedLoan
-from .utils import MonthlySequence, YearlySequence, TotalValues
+from .utils import (
+    ContinuousSequence, MonthlySequence, YearlySequence, TotalValues
+)
 from . import tax
 
 
@@ -265,9 +269,111 @@ class _NetFinancialValues(MonthlySequence):
         return values
 
 
-def calc_output(params):
+class _Artist:
+    def __init__(self, point_seq):
+        self.point_seq = point_seq
+        self.marker = self._get_marker()
+
+    def _get_marker(self):
+        if isinstance(self.point_seq, ContinuousSequence):
+            marker = None
+        elif isinstance(self.point_seq, MonthlySequence):
+            marker = None
+        elif isinstance(self.point_seq, YearlySequence):
+            marker = 'x'
+        elif isinstance(self.point_seq, TotalValues):
+            marker= None
+        else:
+            raise ValueError(f'point_seq of type {self.point_seq}')
+        return marker
+
+
+class _HomeValuesArtist(_Artist):
+    def __init__(self, point_seq):
+        super().__init__(point_seq)
+        self.label = 'Home value'
+        self.color = 'blue'
+
+
+class _NetFinancialValuesArtist(_Artist):
+    def __init__(self, point_seq):
+        super().__init__(point_seq)
+        self.label = 'Net investment value'
+        self.color = 'red'
+
+
+class _TotalValuesArtist(_Artist):
+    def __init__(self, point_seq):
+        super().__init__(point_seq)
+        self.label = 'Total value'
+        self.color = 'k'
+
+
+class _LoanValuesArtist(_Artist):
+    def __init__(self, point_seq):
+        super().__init__(point_seq)
+        self.label = 'Loan value'
+        self.color = 'orange'
+
+
+def _plot_and_annotate(ax, artist):
+    point_seq = artist.point_seq
+    ts = point_seq.ts
+    values = point_seq.values
+
+    ax.plot(
+        ts, values, marker=artist.marker, color=artist.color,
+        label=artist.label
+    )
+
+    for i in range(2):
+        array_idx = 0 - i
+        point = (ts[array_idx], values[array_idx])
+        ax.scatter(*point, color=artist.color)
+        ax.annotate(f'{values[array_idx]:.0f}',
+                    point,
+                    textcoords="offset points",
+                    xytext=(0, 10),
+                    ha='center',
+                    color=artist.color)
+
+
+def _plot_and_format(ax, artists):
+    for artist in artists:
+        _plot_and_annotate(ax, artist)
+
+    ax.set_xlabel('Years')
+    ax.set_ylabel('Amount (DKK)')
+    ax.legend()
+    plt.tight_layout()
+
+
+def plot(results):
+    fig, ax = plt.subplots(1, figsize=(8, 6))
+
+    artists = [_HomeValuesArtist(results.home_values),
+               _NetFinancialValuesArtist(results.net_investment_values),
+               _LoanValuesArtist(results.amortized_loan),
+               _TotalValuesArtist(results.total_values)]
+
+    _plot_and_format(ax, artists)
+    plt.show()
+
+
+@dataclass
+class _Results:
+    home_values: _HomeValues
+    realkredit_loan: _RealkreditLoan
+    amortized_loan: AmortizedLoan
+    monthly_funds: _MonthlyFunds
+    net_investment_values: _NetFinancialValues
+    total_values: TotalValues
+
+
+def calc_results(params):
     realkredit_loan = _RealkreditLoan(
-        params['loan_amount'], params['home_price'], params['loan_interest_rate']
+        params['loan_amount'], params['home_price'],
+        params['loan_interest_rate']
     )
     amortized_loan = AmortizedLoan(
         realkredit_loan.init_principal, realkredit_loan.eff_interest_rate,
@@ -305,4 +411,6 @@ def calc_output(params):
         'total_values': total_values
     }
 
-    return output
+    results = _Results(**output)
+
+    return results

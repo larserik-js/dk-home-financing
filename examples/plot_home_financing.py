@@ -1,8 +1,6 @@
 import argparse
 
-import matplotlib.pyplot as plt
-
-from personal_economy import home_financing, utils
+from personal_economy import home_financing
 
 
 def _get_params():
@@ -98,62 +96,15 @@ def _get_params():
     return args
 
 
-class _Artist:
-    def __init__(self, point_seq):
-        self.point_seq = point_seq
-        self.marker = self._get_marker()
-
-    def _get_marker(self):
-        if isinstance(self.point_seq, utils.ContinuousSequence):
-            marker = None
-        elif isinstance(self.point_seq, utils.MonthlySequence):
-            marker = None
-        elif isinstance(self.point_seq, utils.YearlySequence):
-            marker = 'x'
-        elif isinstance(self.point_seq, utils.TotalValues):
-            marker= None
-        else:
-            raise ValueError(f'point_seq of type {self.point_seq}')
-        return marker
-
-
-class _HomeValuesArtist(_Artist):
-    def __init__(self, point_seq):
-        super().__init__(point_seq)
-        self.label = 'Home value'
-        self.color = 'blue'
-
-
-class _NetFinancialValuesArtist(_Artist):
-    def __init__(self, point_seq):
-        super().__init__(point_seq)
-        self.label = 'Net investment value'
-        self.color = 'red'
-
-
-class _TotalValuesArtist(_Artist):
-    def __init__(self, point_seq):
-        super().__init__(point_seq)
-        self.label = 'Total value'
-        self.color = 'k'
-
-
-class _LoanValuesArtist(_Artist):
-    def __init__(self, point_seq):
-        super().__init__(point_seq)
-        self.label = 'Loan value'
-        self.color = 'orange'
-
-
-def _print_info(params, output):
+def _print_info(params, results):
     print(f'- Initial cash = {params['init_cash']:.2f} DKK.')
     print(f'- Home price = {params['home_price']:.2f} DKK.')
 
-    init_principal = output['realkredit_loan'].init_principal
+    init_principal = results['realkredit_loan'].init_principal
     loan_to_value_ratio_pct = (
-        output['realkredit_loan'].loan_to_value_ratio * 100.0
+        results['realkredit_loan'].loan_to_value_ratio * 100.0
     )
-    realkredit_loan_fees = output['realkredit_loan'].fees
+    realkredit_loan_fees = results['realkredit_loan'].fees
     print(
         f'- Take a loan of {init_principal:.2f} DKK, '
         + f'corresponding to {loan_to_value_ratio_pct:.0f}% '
@@ -162,15 +113,15 @@ def _print_info(params, output):
     print(f'- Pay {realkredit_loan_fees:.2f} DKK in loan fees.')
     print(
         '- Buy the home with the borrowed money, '
-        + f'and {output['realkredit_loan'].down_payment:.2f} DKK '
+        + f'and {results['realkredit_loan'].down_payment:.2f} DKK '
         + 'as down payment.'
     )
     print(
-        f'- Invest {output['monthly_funds'].values[0]} DKK '
+        f'- Invest {results['monthly_funds'].values[0]} DKK '
         + f'(available cash after loan plus residual income).'
     )
     monthly_payment = (
-        output['amortized_loan'].payment_schedule['total_values'][1]
+        results['amortized_loan'].payment_schedule['total_values'][1]
     )
     print(
         f'- Each month, pay {monthly_payment:.2f} DKK '
@@ -178,62 +129,18 @@ def _print_info(params, output):
     )
     print('- Each month, invest the residual household income).')
     print(f'- Final net worth after {params['loan_duration']} years: '
-          + f'{output['total_values'].values[-1]:.2f} DKK.')
-
-
-def _plot_and_annotate(ax, artist):
-    point_seq = artist.point_seq
-    ts = point_seq.ts
-    values = point_seq.values
-
-    ax.plot(
-        ts, values, marker=artist.marker, color=artist.color,
-        label=artist.label
-    )
-    
-    for i in range(2):
-        array_idx = 0 - i
-        point = (ts[array_idx], values[array_idx])
-        ax.scatter(*point, color=artist.color)
-        ax.annotate(f'{values[array_idx]:.0f}', 
-                    point, 
-                    textcoords="offset points", 
-                    xytext=(0, 10), 
-                    ha='center', 
-                    color=artist.color)
-
-
-def _plot_and_format(ax, artists):
-    for artist in artists:
-        _plot_and_annotate(ax, artist)
-
-    ax.set_xlabel('Years')
-    ax.set_ylabel('Amount (DKK)')
-    ax.legend()
-    plt.tight_layout()
-
-
-def _plot(output):
-    fig, ax = plt.subplots(1, figsize=(8, 6))
-
-    artists = [_HomeValuesArtist(output['home_values']),
-               _NetFinancialValuesArtist(output['net_investment_values']),
-               _LoanValuesArtist(output['amortized_loan']),
-               _TotalValuesArtist(output['total_values'])]
-
-    _plot_and_format(ax, artists)
-    plt.show()
+          + f'{results['total_values'].values[-1]:.2f} DKK.')
 
 
 def _main():
     params = _get_params()
 
-    output = home_financing.calc_output(params)
+    results = home_financing.calc_results(params)
 
     if params['verbose']:
-        _print_info(params, output)
+        _print_info(params, results)
 
-    _plot(output)
+    home_financing.plot(results)
 
 
 if __name__ == '__main__':
