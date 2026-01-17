@@ -11,6 +11,19 @@ from .utils import (
 from . import tax
 
 
+@dataclass
+class HomeFinancingConfig:
+    home_price: float
+    init_cash: float
+    init_net_monthly_income: float
+    init_monthly_disposable_income: float
+    loan_amount: float
+    loan_duration: int
+    loan_interest_rate: float
+    home_appreciation_rate: float
+    financial_return_rate: float
+
+
 class _RealkreditLoanFees:
     def __init__(self, nominal_loan_amount):
         self._nominal_loan_amount = nominal_loan_amount
@@ -370,33 +383,33 @@ class _Results:
     total_values: TotalValues
 
 
-def calc_results(params):
+def calc_results(cfg):
     realkredit_loan = _RealkreditLoan(
-        params['loan_amount'], params['home_price'],
-        params['loan_interest_rate']
+        cfg.loan_amount, cfg.home_price,
+        cfg.loan_interest_rate
     )
     amortized_loan = AmortizedLoan(
         realkredit_loan.init_principal, realkredit_loan.eff_interest_rate,
-        params['loan_duration']
+        cfg.loan_duration
     )
     cash_after_loan = _calc_cash_after_loan(
-        params['init_cash'], realkredit_loan
+        cfg.init_cash, realkredit_loan
     )
 
     home_values = _HomeValues(
-        params['loan_duration'], params['home_price'],
-        params['home_appreciation_rate']
+        cfg.loan_duration, cfg.home_price,
+        cfg.home_appreciation_rate
     )
-    home_taxes = _HomeTaxes(params['loan_duration'], home_values)
+    home_taxes = _HomeTaxes(cfg.loan_duration, home_values)
 
     monthly_funds = _MonthlyFunds(
-        params['loan_duration'], params['init_net_monthly_income'],
-        params['init_monthly_disposable_income'],
+        cfg.loan_duration, cfg.init_net_monthly_income,
+        cfg.init_monthly_disposable_income,
         amortized_loan.payment_schedule, cash_after_loan, home_taxes
     )
 
     net_investment_values = _NetFinancialValues(
-        params['loan_duration'], params['financial_return_rate'], monthly_funds
+        cfg.loan_duration, cfg.financial_return_rate, monthly_funds
     )
 
     point_sequences = [home_values, net_investment_values, amortized_loan]

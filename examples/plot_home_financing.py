@@ -134,8 +134,19 @@ def _print_info(params, results):
 
 def _main():
     params = _get_params()
+    cfg = home_financing.HomeFinancingConfig(
+        home_price=params['home_price'],
+        init_cash=params['init_cash'],
+        init_net_monthly_income=params['init_net_monthly_income'],
+        init_monthly_disposable_income=params['init_monthly_disposable_income'],
+        loan_amount=params['loan_amount'],
+        loan_duration=params['loan_duration'],
+        loan_interest_rate=params['loan_interest_rate'],
+        home_appreciation_rate=params['home_appreciation_rate'],
+        financial_return_rate=params['financial_return_rate']
+    )
 
-    results = home_financing.calc_results(params)
+    results = home_financing.calc_results(cfg)
 
     if params['verbose']:
         _print_info(params, results)
