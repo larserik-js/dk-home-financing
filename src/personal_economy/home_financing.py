@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import sys
 
 import matplotlib.pyplot as plt
@@ -13,15 +13,42 @@ from . import tax
 
 @dataclass
 class HomeFinancingConfig:
-    home_price: float
-    init_cash: float
-    init_net_monthly_income: float
-    init_monthly_disposable_income: float
-    loan_amount: float
-    loan_duration: int
-    loan_interest_rate: float
-    home_appreciation_rate: float
-    financial_return_rate: float
+    home_price: float = field(
+        default=1e7,
+        metadata={'help': 'The home price'}
+    )
+    init_cash: float = field(
+        default=5_100_000.00,
+        metadata={'help': 'Initial cash'}
+    )
+    init_net_monthly_income: float = field(
+        default=50_000,
+        metadata={'help': 'Net monthly household income'}
+    )
+    init_monthly_disposable_income: float = field(
+        default=20_000,
+        metadata={'help': 'Required monthly disposable income'}
+    )
+    loan_amount: float = field(
+        default=5e6,
+        metadata={'help': 'The loan amount'}
+    )
+    loan_duration: int = field(
+        default=30,
+        metadata={'help': 'The loan duration (in years)'}
+    )
+    loan_interest_rate: float = field(
+        default=0.04,
+        metadata={'help': 'The loan interest rate'}
+    )
+    home_appreciation_rate: float = field(
+        default=0.07,
+        metadata={'help': 'The home appreciation rate'}
+    )
+    financial_return_rate: float = field(
+        default=0.07,
+        metadata={'help': 'The financial return rate'}
+    )
 
 
 class _RealkreditLoanFees:
