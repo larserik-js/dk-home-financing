@@ -104,13 +104,22 @@ class _RealkreditLoan:
         self._nominal_interest_rate = nominal_interest_rate
         self._eff_interest_rate = self._calc_eff_interest_rate()
     
+    def _calc_bracket_weights(self):
+        brackets = np.array([0.4, 0.6, 0.8])
+        diffs = np.diff(brackets, prepend=0.0)
+        residuals = np.maximum(
+            self._loan_to_value_ratio -
+            np.array([0.0, brackets[0], brackets[1]]),
+            0.0
+        )
+        values = np.minimum(diffs, residuals)
+        weights = values / self._loan_to_value_ratio
+        return weights
+
     def _calc_bidrag(self):
-        if self._loan_to_value_ratio < 0.40:
-            bidrag = 0.0033
-        elif self._loan_to_value_ratio < 0.60:
-            bidrag = 0.008
-        else:
-            bidrag = 0.01
+        rates = np.array([0.0033, 0.008, 0.01])
+        weights = self._calc_bracket_weights()
+        bidrag = np.sum(weights * rates)
         return bidrag
 
     def _calc_eff_interest_rate(self):
