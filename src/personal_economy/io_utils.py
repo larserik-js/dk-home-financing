@@ -1,4 +1,5 @@
 from pathlib import Path
+import pickle
 
 import numpy as np
 import pandas as pd
@@ -26,6 +27,17 @@ class OutputManager:
 
     def cache_path(self, filename: str) -> Path:
         return self._prepare(self._root / 'cache' / filename)
+
+
+def load_pkl(path):
+    with open(path, 'rb') as f:
+        data = pickle.load(f)
+    return data
+
+
+def save_pkl(path, data):
+    with open(path, 'wb') as f:
+        pickle.dump(data, f)
 
 
 def get_urls_by_company(input_path):

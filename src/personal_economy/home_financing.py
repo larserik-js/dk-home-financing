@@ -11,6 +11,9 @@ from .utils import (
 from . import tax
 
 
+OUTPUT_TYPE_DIR = 'home_financing'
+
+
 @dataclass
 class HomeFinancingConfig:
     home_price: float = field(
