@@ -1,31 +1,64 @@
+from itertools import product
+from concurrent.futures import ProcessPoolExecutor
+import pathlib
+
 import matplotlib.pyplot as plt
-import matplotlib.ticker as ticker
 import numpy as np
+import pandas as pd
 
 from personal_economy import home_financing, io_utils
 
 
-def _get_final_vals_by_lr(loan_amounts, loan_interest_rates, cfg, cache_path):
+def _make_configs(
+        home_prices, init_cash, loan_amounts, loan_interest_rates,
+        home_appreciation_rates
+):
+    configs = [
+        home_financing.HomeFinancingConfig(
+            home_price=hp,
+            init_cash=init_cash,
+            loan_amount=l,
+            loan_interest_rate=lr,
+            home_appreciation_rate=hr
+        )
+        for hp, l, lr, hr in product(
+            home_prices,
+            loan_amounts,
+            loan_interest_rates,
+            home_appreciation_rates
+        )
+    ]
+    return configs
+
+
+def _get_final_val(cfg):
+    results = home_financing.calc_results(cfg)
+    final_val = results.total_values.values[-1]
+    return final_val
+
+
+def _worker(cfg: home_financing.HomeFinancingConfig):
+    final_val = _get_final_val(cfg)
+    table_row = {
+        'home_price': cfg.home_price,
+        'init_cash': cfg.init_cash,
+        'loan_amount': cfg.loan_amount,
+        'loan_interest_rate': cfg.loan_interest_rate,
+        'home_appreciation_rate': cfg.home_appreciation_rate,
+        'final_value': final_val,
+    }
+    return table_row
+
+
+def _get_df(configs: list, cache_path: pathlib.Path) -> pd.DataFrame:
     if cache_path.exists():
-        final_vals_by_lr = io_utils.load_pkl(cache_path)
+        df = pd.read_parquet(cache_path)
     else:
-        final_vals_by_lr = {}
-        for lr in loan_interest_rates:
-            final_values = []
-
-            for loan_amount in loan_amounts:
-                cfg.loan_interest_rate = lr
-                cfg.loan_amount = loan_amount
-
-                results = home_financing.calc_results(cfg)
-
-                final_value = results.total_values.values[-1]
-
-                final_values.append(final_value)
-            final_vals_by_lr[lr] = final_values
-        io_utils.save_pkl(cache_path, final_vals_by_lr)
-    
-    return final_vals_by_lr
+        with ProcessPoolExecutor() as ex:
+            rows = list(ex.map(_worker, configs))
+            df = pd.DataFrame(rows)
+        df.to_parquet(cache_path)
+    return df
 
 
 def _main():
@@ -33,41 +66,43 @@ def _main():
         home_financing.OUTPUT_TYPE_DIR, base_dir='outputs'
     )
 
-    home_appreciation_rate = 0.03
-    home_price = 5.0e6
+    home_prices = [5e6]
     init_cash = 6.7e6
-
-    init_cfg = home_financing.HomeFinancingConfig(
-        home_appreciation_rate=home_appreciation_rate,
-        home_price=home_price,
-        init_net_monthly_income=55_000,
-        init_monthly_disposable_income=25_000,
-        init_cash=init_cash
-    )
-
     loan_amounts = np.arange(1.5e6, 5.0e6, 5e4, dtype=float)
     loan_interest_rates = np.arange(0.02, 0.07, 0.01, dtype=float)
+    home_appreciation_rates = np.arange(0.01, 0.09, 0.01, dtype=float)
 
-    cache_path = output.cache_path('final_vals_by_lr')
-    final_vals_by_lr = _get_final_vals_by_lr(
-        loan_amounts, loan_interest_rates, init_cfg, cache_path
+    configs = _make_configs(
+        home_prices, init_cash, loan_amounts, loan_interest_rates,
+        home_appreciation_rates
+    )
+
+    cache_path = output.cache_path('final_portfolio_values.pkl')
+    df = _get_df(configs, cache_path)
+
+    target_hr = 0.07
+
+    subset = df.query('home_appreciation_rate == @target_hr')
+    wide = subset.pivot(
+        index='loan_amount',
+        columns='loan_interest_rate',
+        values='final_value'
     )
 
     fig, ax = plt.subplots(figsize=(6,4))
-
-    for lr in loan_interest_rates:
-        final_vals = final_vals_by_lr[lr]
-
-        ax.plot(
-            loan_amounts, final_vals, label=f'{lr:.3f}'
-        )
-    
-    ax.yaxis.set_major_formatter(
-        ticker.FuncFormatter(lambda v, _: f'{v/1e6:.0f}')
-    )
-    ax.set_ylabel('Value after loan period (millions)')
+    wide.plot(ax=ax)
     ax.set_xlabel('Loan amount')
-    ax.legend(title='Loan interest rate', fontsize=8, loc='best')
+    ax.set_ylabel('Final portfolio value')
+    ax.set_title('Final value vs loan amount for different interest rates')
+
+    handles, labels = ax.get_legend_handles_labels()
+
+    formatted_labels = [f'{float(lbl):.2f}' for lbl in labels]
+
+    ax.legend(
+        handles, formatted_labels, title='Interest rate', fontsize=8,
+        loc='best'
+    )
     fig.tight_layout()
 
     output_path = output.file_path('final_portfolio_vals.pdf')
