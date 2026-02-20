@@ -6,51 +6,43 @@ import numpy as np
 
 from .amortization import AmortizedLoan
 from .utils import (
-    ContinuousSequence, MonthlySequence, YearlySequence, TotalValues
+    ContinuousSequence,
+    MonthlySequence,
+    YearlySequence,
+    TotalValues,
 )
 from . import tax
 
 
-OUTPUT_TYPE_DIR = 'home_financing'
+OUTPUT_TYPE_DIR = "home_financing"
 
 
 @dataclass
 class HomeFinancingConfig:
-    home_price: float = field(
-        default=1e7,
-        metadata={'help': 'The home price'}
-    )
+    home_price: float = field(default=1e7, metadata={"help": "The home price"})
     init_cash: float = field(
-        default=5_100_000.00,
-        metadata={'help': 'Initial cash'}
+        default=5_100_000.00, metadata={"help": "Initial cash"}
     )
     init_net_monthly_income: float = field(
-        default=50_000,
-        metadata={'help': 'Net monthly household income'}
+        default=50_000, metadata={"help": "Net monthly household income"}
     )
     init_monthly_disposable_income: float = field(
-        default=20_000,
-        metadata={'help': 'Required monthly disposable income'}
+        default=20_000, metadata={"help": "Required monthly disposable income"}
     )
     loan_amount: float = field(
-        default=5e6,
-        metadata={'help': 'The loan amount'}
+        default=5e6, metadata={"help": "The loan amount"}
     )
     loan_duration: int = field(
-        default=30,
-        metadata={'help': 'The loan duration (in years)'}
+        default=30, metadata={"help": "The loan duration (in years)"}
     )
     loan_interest_rate: float = field(
-        default=0.04,
-        metadata={'help': 'The loan interest rate'}
+        default=0.04, metadata={"help": "The loan interest rate"}
     )
     home_appreciation_rate: float = field(
-        default=0.07,
-        metadata={'help': 'The home appreciation rate'}
+        default=0.07, metadata={"help": "The home appreciation rate"}
     )
     financial_return_rate: float = field(
-        default=0.07,
-        metadata={'help': 'The financial return rate'}
+        default=0.07, metadata={"help": "The financial return rate"}
     )
 
 
@@ -65,15 +57,15 @@ class _RealkreditLoanFees:
         self._tot_fees = self._calc_tot_fees()
 
     def _calc_tinglysningsafgift(self):
-        fixed_fee = 1825 # Year 2023
+        fixed_fee = 1825  # Year 2023
         tinglysningsafgift = fixed_fee + 0.0145 * self._nominal_loan_amount
         reduced_tinglysningsafgift = 0.25 * tinglysningsafgift
         return reduced_tinglysningsafgift
-    
+
     def _calc_kurtage(self):
         kurtage = 0.0015 * self._nominal_loan_amount
         return kurtage
-    
+
     def _calc_kurssikring(self):
         kurssikring = 0.005 * self._nominal_loan_amount
         return kurssikring
@@ -81,8 +73,11 @@ class _RealkreditLoanFees:
     def _calc_tot_fees(self):
         if not np.isclose(self._nominal_loan_amount, 0.0):
             tot_fees = (
-                self._tinglysningsafgift + self._ekspeditionsgebyr +
-                self._kurtage + self._kurssikring + self._lawyer_fees
+                self._tinglysningsafgift
+                + self._ekspeditionsgebyr
+                + self._kurtage
+                + self._kurssikring
+                + self._lawyer_fees
             )
         else:
             tot_fees = 0.0
@@ -106,14 +101,14 @@ class _RealkreditLoan:
         self._fees = _RealkreditLoanFees(self._nominal_loan_amount).tot_fees
         self._nominal_interest_rate = nominal_interest_rate
         self._eff_interest_rate = self._calc_eff_interest_rate()
-    
+
     def _calc_bracket_weights(self):
         brackets = np.array([0.4, 0.6, 0.8])
         diffs = np.diff(brackets, prepend=0.0)
         residuals = np.maximum(
-            self._loan_to_value_ratio -
-            np.array([0.0, brackets[0], brackets[1]]),
-            0.0
+            self._loan_to_value_ratio
+            - np.array([0.0, brackets[0], brackets[1]]),
+            0.0,
         )
         values = np.minimum(diffs, residuals)
         weights = values / self._loan_to_value_ratio
@@ -132,15 +127,15 @@ class _RealkreditLoan:
     def _calc_kurstab(self):
         kurstab = 0.02 * self._nominal_loan_amount
         return kurstab
-    
+
     def _calc_kursskaering(self):
         kursskaering = 0.0025 * self._nominal_loan_amount
         return kursskaering
-    
+
     def _calc_expenses(self):
         expenses = self._kurstab + self._kursskaering
         return expenses
-    
+
     def _calc_init_principal(self):
         return self._nominal_loan_amount + self._expenses
 
@@ -155,11 +150,11 @@ class _RealkreditLoan:
     @property
     def init_principal(self):
         return self._init_principal
-    
+
     @property
     def fees(self):
         return self._fees
-    
+
     @property
     def eff_interest_rate(self):
         return self._eff_interest_rate
@@ -170,7 +165,7 @@ def _calc_cash_after_loan(init_cash, realkredit_loan):
         init_cash - realkredit_loan.down_payment - realkredit_loan.fees
     )
     if cash_after_loan < 0.0:
-        print(f'Init cash insufficient! ({cash_after_loan} DKK)')
+        print(f"Init cash insufficient! ({cash_after_loan} DKK)")
         sys.exit()
     return cash_after_loan
 
@@ -225,7 +220,7 @@ class _HomeTaxes(MonthlySequence):
             cutoff=9_200_000,
             low_rate=tax.EJENDOMSVAERDISKAT_LOW,
             high_rate=tax.EJENDOMSVAERDISKAT_HIGH,
-            taxable_values=self._taxable_property_vals
+            taxable_values=self._taxable_property_vals,
         )
         land_value_taxes = tax.GRUNDSKYLD * self._taxable_land_vals
         yearly_taxes = property_value_taxes + land_value_taxes
@@ -234,8 +229,15 @@ class _HomeTaxes(MonthlySequence):
 
 
 class _MonthlyFunds(MonthlySequence):
-    def __init__(self, loan_duration, init_net_income, init_disposable_income,
-                 payment_schedule, cash_after_loan, home_taxes):
+    def __init__(
+        self,
+        loan_duration,
+        init_net_income,
+        init_disposable_income,
+        payment_schedule,
+        cash_after_loan,
+        home_taxes,
+    ):
         super().__init__(loan_duration)
         self._loan_duration = loan_duration
         self._init_net_income = init_net_income
@@ -252,24 +254,24 @@ class _MonthlyFunds(MonthlySequence):
     def _calc_debt_service_capacity_vals(self):
         init_val = self._init_net_income - self._init_disposable_income
         # Assumes linear increase
-        debt_service_capacity_vals = (
-             init_val + (init_val / 10) * self._ts
-        )
+        debt_service_capacity_vals = init_val + (init_val / 10) * self._ts
         return debt_service_capacity_vals
 
     def _calc_interest_deduction_vals(self):
-        interest_vals = self._payment_schedule['interest_values']
+        interest_vals = self._payment_schedule["interest_values"]
         deduction_vals = tax.CAPITAL_TAX_RATE_NEG * interest_vals
         return deduction_vals
 
     def _calc_values(self):
         residual_income_vals = (
-            self._debt_service_capacity_vals + self._interest_deduction_vals -
-            self._payment_schedule['total_values'] - self._taxes
+            self._debt_service_capacity_vals
+            + self._interest_deduction_vals
+            - self._payment_schedule["total_values"]
+            - self._taxes
         )
         residual_income_vals[0] += self._cash_after_loan
         if np.any(residual_income_vals < 0.0):
-            print(f'Negative monthly residual income!')
+            print("Negative monthly residual income!")
             sys.exit()
         return residual_income_vals
 
@@ -299,14 +301,14 @@ class _NetFinancialValues(MonthlySequence):
             )
             gross_returns[i:] += returns
         return gross_returns
-    
+
     def _calc_taxes(self):
         yearly_gross_values = self._monthly_to_yearly(self._gross_returns)
         yearly_taxes = tax.calc_bracket_taxes(
             cutoff=tax.EQUITY_TAX_CUTOFF,
             low_rate=tax.EQUITY_TAX_RATE_LOW,
             high_rate=tax.EQUITY_TAX_RATE_HIGH,
-            taxable_values=yearly_gross_values
+            taxable_values=yearly_gross_values,
         )
         monthly_taxes = self._yearly_to_monthly(yearly_taxes)
         return monthly_taxes
@@ -332,40 +334,40 @@ class _Artist:
         elif isinstance(self.point_seq, MonthlySequence):
             marker = None
         elif isinstance(self.point_seq, YearlySequence):
-            marker = 'x'
+            marker = "x"
         elif isinstance(self.point_seq, TotalValues):
-            marker= None
+            marker = None
         else:
-            raise ValueError(f'point_seq of type {self.point_seq}')
+            raise ValueError(f"point_seq of type {self.point_seq}")
         return marker
 
 
 class _HomeValuesArtist(_Artist):
     def __init__(self, point_seq):
         super().__init__(point_seq)
-        self.label = 'Home value'
-        self.color = 'blue'
+        self.label = "Home value"
+        self.color = "blue"
 
 
 class _NetFinancialValuesArtist(_Artist):
     def __init__(self, point_seq):
         super().__init__(point_seq)
-        self.label = 'Net investment value'
-        self.color = 'red'
+        self.label = "Net investment value"
+        self.color = "red"
 
 
 class _TotalValuesArtist(_Artist):
     def __init__(self, point_seq):
         super().__init__(point_seq)
-        self.label = 'Total value'
-        self.color = 'k'
+        self.label = "Total value"
+        self.color = "k"
 
 
 class _LoanValuesArtist(_Artist):
     def __init__(self, point_seq):
         super().__init__(point_seq)
-        self.label = 'Loan value'
-        self.color = 'orange'
+        self.label = "Loan value"
+        self.color = "orange"
 
 
 def _plot_and_annotate(ax, artist):
@@ -374,28 +376,33 @@ def _plot_and_annotate(ax, artist):
     values = point_seq.values
 
     ax.plot(
-        ts, values, marker=artist.marker, color=artist.color,
-        label=artist.label
+        ts,
+        values,
+        marker=artist.marker,
+        color=artist.color,
+        label=artist.label,
     )
 
     for i in range(2):
         array_idx = 0 - i
         point = (ts[array_idx], values[array_idx])
         ax.scatter(*point, color=artist.color)
-        ax.annotate(f'{values[array_idx]:.0f}',
-                    point,
-                    textcoords="offset points",
-                    xytext=(0, 10),
-                    ha='center',
-                    color=artist.color)
+        ax.annotate(
+            f"{values[array_idx]:.0f}",
+            point,
+            textcoords="offset points",
+            xytext=(0, 10),
+            ha="center",
+            color=artist.color,
+        )
 
 
 def _plot_and_format(ax, artists):
     for artist in artists:
         _plot_and_annotate(ax, artist)
 
-    ax.set_xlabel('Years')
-    ax.set_ylabel('Amount (DKK)')
+    ax.set_xlabel("Years")
+    ax.set_ylabel("Amount (DKK)")
     ax.legend()
     plt.tight_layout()
 
@@ -403,10 +410,12 @@ def _plot_and_format(ax, artists):
 def plot(results):
     fig, ax = plt.subplots(1, figsize=(8, 6))
 
-    artists = [_HomeValuesArtist(results.home_values),
-               _NetFinancialValuesArtist(results.net_investment_values),
-               _LoanValuesArtist(results.amortized_loan),
-               _TotalValuesArtist(results.total_values)]
+    artists = [
+        _HomeValuesArtist(results.home_values),
+        _NetFinancialValuesArtist(results.net_investment_values),
+        _LoanValuesArtist(results.amortized_loan),
+        _TotalValuesArtist(results.total_values),
+    ]
 
     _plot_and_format(ax, artists)
     plt.show()
@@ -424,27 +433,27 @@ class _Results:
 
 def calc_results(cfg):
     realkredit_loan = _RealkreditLoan(
-        cfg.loan_amount, cfg.home_price,
-        cfg.loan_interest_rate
+        cfg.loan_amount, cfg.home_price, cfg.loan_interest_rate
     )
     amortized_loan = AmortizedLoan(
-        realkredit_loan.init_principal, realkredit_loan.eff_interest_rate,
-        cfg.loan_duration
+        realkredit_loan.init_principal,
+        realkredit_loan.eff_interest_rate,
+        cfg.loan_duration,
     )
-    cash_after_loan = _calc_cash_after_loan(
-        cfg.init_cash, realkredit_loan
-    )
+    cash_after_loan = _calc_cash_after_loan(cfg.init_cash, realkredit_loan)
 
     home_values = _HomeValues(
-        cfg.loan_duration, cfg.home_price,
-        cfg.home_appreciation_rate
+        cfg.loan_duration, cfg.home_price, cfg.home_appreciation_rate
     )
     home_taxes = _HomeTaxes(cfg.loan_duration, home_values)
 
     monthly_funds = _MonthlyFunds(
-        cfg.loan_duration, cfg.init_net_monthly_income,
+        cfg.loan_duration,
+        cfg.init_net_monthly_income,
         cfg.init_monthly_disposable_income,
-        amortized_loan.payment_schedule, cash_after_loan, home_taxes
+        amortized_loan.payment_schedule,
+        cash_after_loan,
+        home_taxes,
     )
 
     net_investment_values = _NetFinancialValues(
@@ -455,12 +464,12 @@ def calc_results(cfg):
     total_values = TotalValues(point_sequences)
 
     output = {
-        'home_values': home_values,
-        'realkredit_loan': realkredit_loan,
-        'amortized_loan': amortized_loan,
-        'monthly_funds': monthly_funds,
-        'net_investment_values': net_investment_values,
-        'total_values': total_values
+        "home_values": home_values,
+        "realkredit_loan": realkredit_loan,
+        "amortized_loan": amortized_loan,
+        "monthly_funds": monthly_funds,
+        "net_investment_values": net_investment_values,
+        "total_values": total_values,
     }
 
     results = _Results(**output)

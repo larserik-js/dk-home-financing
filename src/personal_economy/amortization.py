@@ -22,9 +22,11 @@ class AmortizedLoan(MonthlySequence):
     @cached_property
     def monthly_payment(self):
         monthly_payment = self._init_principal * (
-            (self.monthly_interest_rate *
-             (1 + self.monthly_interest_rate)**self._total_months)
-            / ((1 + self.monthly_interest_rate)** self._total_months - 1)
+            (
+                self.monthly_interest_rate
+                * (1 + self.monthly_interest_rate) ** self._total_months
+            )
+            / ((1 + self.monthly_interest_rate) ** self._total_months - 1)
         )
         return monthly_payment
 
@@ -46,27 +48,29 @@ class AmortizedLoan(MonthlySequence):
 
         total_values = principal_values + interest_values
         payment_schedule = {
-            'principal_values': principal_values,
-            'interest_values': interest_values,
-            'total_values': total_values
+            "principal_values": principal_values,
+            "interest_values": interest_values,
+            "total_values": total_values,
         }
 
         return payment_schedule
 
     def _calc_values(self):
-        principal_vals = self.payment_schedule['principal_values']
+        principal_vals = self.payment_schedule["principal_values"]
         remaining_debt_vals = principal_vals.cumsum() - principal_vals.sum()
         return remaining_debt_vals
 
     def print_schedule(self):
         for month, (principal, interest) in enumerate(
-            zip(self.payment_schedule['principal_values'],
-                self.payment_schedule['interest_values'])
+            zip(
+                self.payment_schedule["principal_values"],
+                self.payment_schedule["interest_values"],
+            )
         ):
             if month == 0:
                 continue
             print(
-                f'{month}: {principal:.2f} (principal) + ' +
-                f'{interest:.2f} (interest) '
-                f'= {self.monthly_payment:.2f} (total)'
+                f"{month}: {principal:.2f} (principal) + "
+                + f"{interest:.2f} (interest) "
+                f"= {self.monthly_payment:.2f} (total)"
             )

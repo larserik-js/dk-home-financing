@@ -16,17 +16,15 @@ class _PointSequence(ABC):
     def _monthly_to_yearly(self, monthly_values):
         if (len(monthly_values) - 1) % 12 != 0:
             raise ValueError(
-                'Length of monthly_values must be 12 * n_years + 1'
+                "Length of monthly_values must be 12 * n_years + 1"
             )
-        aggregated_values = monthly_values[1:].reshape((-1,12)).sum(axis=1)
+        aggregated_values = monthly_values[1:].reshape((-1, 12)).sum(axis=1)
         yearly_values = self._prepend_zero(aggregated_values)
         return yearly_values
 
     def _yearly_to_monthly(self, yearly_values):
-        monthly_values = (
-            (1/12) * np.ones((12,1)) * yearly_values[1:]
-        )
-        monthly_values = monthly_values.flatten(order='F')
+        monthly_values = (1 / 12) * np.ones((12, 1)) * yearly_values[1:]
+        monthly_values = monthly_values.flatten(order="F")
         monthly_values = self._prepend_zero(monthly_values)
         return monthly_values
 
@@ -73,7 +71,7 @@ class TotalValues(_PointSequence):
         return interpolated_values
 
     def _calc_interpolated_values(self, points):
-        inds = np.searchsorted(points.ts, self._ts, side='right') - 1
+        inds = np.searchsorted(points.ts, self._ts, side="right") - 1
         interpolated_values = points.values[inds]
         interpolated_values = self._set_neg_idx_vals_to_zero(
             inds, interpolated_values
@@ -102,20 +100,22 @@ class TotalValues(_PointSequence):
 def _get_net_init_val(init_val, trade_fee):
     net_init_val = init_val - trade_fee
     return net_init_val
-    
+
 
 def _get_gross_vals(net_init_val, yearly_funds, eff_interest, ts):
     gross_vals = (
-            ((yearly_funds + net_init_val * eff_interest) *
-            np.exp(eff_interest * ts)
-            - yearly_funds) / eff_interest
-    )
+        (yearly_funds + net_init_val * eff_interest)
+        * np.exp(eff_interest * ts)
+        - yearly_funds
+    ) / eff_interest
     return gross_vals
 
 
 def _get_eff_interest(interest, tax):
     eff_interest = interest * (1 - tax)
-    print(f'Interest: {interest:.4f} (nominal), {eff_interest:.4f} (effective)')
+    print(
+        f"Interest: {interest:.4f} (nominal), {eff_interest:.4f} (effective)"
+    )
     return eff_interest
 
 
@@ -132,13 +132,14 @@ def get_final_mask(ts, years):
 def _freeze(vals, final_mask):
     final_idx = np.argmax(final_mask)
     final_val = vals[final_idx]
-    
+
     vals[final_mask] = final_val
     return vals
 
 
-def get_realized_vals(ts, init_val, funds, trade_fee, interest, stocks_tax,
-                      years, final_mask):
+def get_realized_vals(
+    ts, init_val, funds, trade_fee, interest, stocks_tax, years, final_mask
+):
     net_init_val = _get_net_init_val(init_val, trade_fee)
     gross_vals = _get_gross_vals(net_init_val, funds, interest, ts)
     returns = gross_vals - net_init_val
@@ -148,8 +149,9 @@ def get_realized_vals(ts, init_val, funds, trade_fee, interest, stocks_tax,
     return vals
 
 
-def get_notional_vals(ts, init_val, funds, trade_fee, interest, tax,
-                      final_mask):
+def get_notional_vals(
+    ts, init_val, funds, trade_fee, interest, tax, final_mask
+):
     net_init_val = _get_net_init_val(init_val, trade_fee)
     eff_interest = _get_eff_interest(interest, tax)
 
@@ -160,14 +162,14 @@ def get_notional_vals(ts, init_val, funds, trade_fee, interest, tax,
 
 def plot(ts, vals, final_mask, ax, color, label):
     ax.plot(ts[~final_mask], vals[~final_mask], c=color, label=label)
-    ax.plot(ts[final_mask], vals[final_mask], c=color, ls='--')
+    ax.plot(ts[final_mask], vals[final_mask], c=color, ls="--")
     return ax
 
 
 def format(fig, ax):
     ax.set_ylim(bottom=0)
-    ax.set_xlabel('Years')
-    ax.set_ylabel('Portfolio value (DKK)')
-    ax.legend(loc='best')
+    ax.set_xlabel("Years")
+    ax.set_ylabel("Portfolio value (DKK)")
+    ax.legend(loc="best")
     fig.tight_layout()
     return fig, ax

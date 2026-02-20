@@ -12,7 +12,7 @@ def _params_from_cli() -> Cfg:
             f"--{field.name}",
             type=field.type,
             default=field.default,
-            help=field.metadata.get('help', '')
+            help=field.metadata.get("help", ""),
         )
 
     args = parser.parse_args()
@@ -20,8 +20,8 @@ def _params_from_cli() -> Cfg:
 
 
 def _print_info(cfg, results):
-    print(f'- Initial cash = {cfg.init_cash:.2f} DKK.')
-    print(f'- Home price = {cfg.home_price:.2f} DKK.')
+    print(f"- Initial cash = {cfg.init_cash:.2f} DKK.")
+    print(f"- Home price = {cfg.home_price:.2f} DKK.")
 
     init_principal = results.realkredit_loan.init_principal
     loan_to_value_ratio_pct = (
@@ -29,30 +29,31 @@ def _print_info(cfg, results):
     )
     realkredit_loan_fees = results.realkredit_loan.fees
     print(
-        f'- Take a loan of {init_principal:.2f} DKK, '
-        + f'corresponding to {loan_to_value_ratio_pct:.0f}% '
-        + 'of the price, kurstab and kursskæring included.'
+        f"- Take a loan of {init_principal:.2f} DKK, "
+        + f"corresponding to {loan_to_value_ratio_pct:.0f}% "
+        + "of the price, kurstab and kursskæring included."
     )
-    print(f'- Pay {realkredit_loan_fees:.2f} DKK in loan fees.')
+    print(f"- Pay {realkredit_loan_fees:.2f} DKK in loan fees.")
     print(
-        '- Buy the home with the borrowed money, '
-        + f'and {results.realkredit_loan.down_payment:.2f} DKK '
-        + 'as down payment.'
-    )
-    print(
-        f'- Invest {results.monthly_funds.values[0]} DKK '
-        + f'(available cash after loan plus residual income).'
-    )
-    monthly_payment = (
-        results.amortized_loan.payment_schedule['total_values'][1]
+        "- Buy the home with the borrowed money, "
+        + f"and {results.realkredit_loan.down_payment:.2f} DKK "
+        + "as down payment."
     )
     print(
-        f'- Each month, pay {monthly_payment:.2f} DKK '
-        + 'in loan payments.'
+        f"- Invest {results.monthly_funds.values[0]} DKK "
+        + "(available cash after loan plus residual income)."
     )
-    print('- Each month, invest the residual household income).')
-    print(f'- Final net worth after {cfg.loan_duration} years: '
-          + f'{results.total_values.values[-1]:.2f} DKK.')
+    monthly_payment = results.amortized_loan.payment_schedule["total_values"][
+        1
+    ]
+    print(
+        f"- Each month, pay {monthly_payment:.2f} DKK " + "in loan payments."
+    )
+    print("- Each month, invest the residual household income).")
+    print(
+        f"- Final net worth after {cfg.loan_duration} years: "
+        + f"{results.total_values.values[-1]:.2f} DKK."
+    )
 
 
 def _main():
@@ -65,5 +66,5 @@ def _main():
     home_financing.plot(results)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     _main()

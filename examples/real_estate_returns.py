@@ -15,6 +15,12 @@ import pandas as pd
 from platformdirs import user_cache_dir
 
 
+class _FetchError(Exception):
+    """Raised when fetching data from Boliga fails."""
+
+    pass
+
+
 def _get_area_codes() -> np.ndarray:
     # Values in range 1000-1999
     postal_codes = np.arange(21000, 30000, 1)
@@ -29,13 +35,13 @@ class _Cache:
 
     @cached_property
     def cache_dir(self):
-        cache_dir = pathlib.Path(user_cache_dir('personal_economy'))
+        cache_dir = pathlib.Path(user_cache_dir("personal_economy"))
         cache_dir.mkdir(exist_ok=True)
         return cache_dir
 
     def make_cache_path(self, cache_key_source):
         cache_key = hashlib.sha256(cache_key_source.encode()).hexdigest()
-        cache_path = self.cache_dir / f'{cache_key}.parquet'
+        cache_path = self.cache_dir / f"{cache_key}.parquet"
         return cache_path
 
     def is_fresh(self, cache_path):
@@ -45,11 +51,13 @@ class _Cache:
         return (time.time() - mtime) < self._ttl_seconds
 
 
-def _fetch_html(prepared_req: requests.models.PreparedRequest) -> BeautifulSoup:
+def _fetch_html(
+    prepared_req: requests.models.PreparedRequest,
+) -> BeautifulSoup:
     with requests.Session() as session:
         response = session.send(prepared_req)
         response.raise_for_status()
-    return BeautifulSoup(response.text, 'html.parser')
+    return BeautifulSoup(response.text, "html.parser")
 
 
 def _find_section_heading(soup: BeautifulSoup) -> BeautifulSoup:
@@ -57,14 +65,14 @@ def _find_section_heading(soup: BeautifulSoup) -> BeautifulSoup:
     Find the <h3> heading for the target section:
     Something like 'Udvikling i ...'.
     """
-    for h3 in soup.find_all('h3'):
-        if 'Udvikling i' in h3.get_text():
+    for h3 in soup.find_all("h3"):
+        if "Udvikling i" in h3.get_text():
             return h3
     raise RuntimeError('Could not find section <h3> containing "Udvikling i"')
 
 
 def _extract_area_name(heading):
-    area_name = heading.text.split(' for ', 1)[1]
+    area_name = heading.text.split(" for ", 1)[1]
     area_name = area_name.rstrip()
     return area_name
 
@@ -83,10 +91,10 @@ def _parse_data_rows(header_span: BeautifulSoup) -> List[List[str]]:
     """
     rows = []
 
-    for div in header_span.find_all_next('div'):
+    for div in header_span.find_all_next("div"):
         # Stop when we reach the next section
-        next_heading = div.find_previous_sibling('h3')
-        if next_heading and next_heading != header_span.find_previous('h3'):
+        next_heading = div.find_previous_sibling("h3")
+        if next_heading and next_heading != header_span.find_previous("h3"):
             break
 
         # Extract text from children
@@ -100,8 +108,8 @@ def _parse_data_rows(header_span: BeautifulSoup) -> List[List[str]]:
 
 
 def _fetch_boliga_price_dev(
-        prepared_req: requests.models.PreparedRequest
-    ) -> List[List[str]]:
+    prepared_req: requests.models.PreparedRequest,
+) -> List[List[str]]:
     """
     Fetches and structures the 'Udvikling i ...' data from Boliga.
     Returns a list of rows, where each row is a list of cell values.
@@ -111,9 +119,9 @@ def _fetch_boliga_price_dev(
     heading = _find_section_heading(soup)
     area_name = _extract_area_name(heading)
 
-    header_span = heading.find_next('span')
+    header_span = heading.find_next("span")
     if header_span is None:
-        raise RuntimeError('Could not find the header <span> after <h3>.')
+        raise RuntimeError("Could not find the header <span> after <h3>.")
 
     header = _parse_header_row(header_span)
     rows = _parse_data_rows(header_span)
@@ -129,37 +137,42 @@ def _is_eligible(row, pattern):
 
 
 def _filter_rows(rows):
-    pattern = re.compile(r'^\d\.\s[a-z]{2}\s\d{4}$')
+    pattern = re.compile(r"^\d\.\s[a-z]{2}\s\d{4}$")
     filtered_rows = [row for row in rows if _is_eligible(row, pattern)]
     return filtered_rows
 
 
-class DataFrameBuilder:
+class _DataFrameBuilder:
     def __init__(self, area_name, property_type_idx, filtered_rows):
         self._area_name = area_name
         self._property_type_idx = property_type_idx
         self._property_types = [
-            'parcel- og rækkehuse', 'ejerlejligheder', 'fritidshuse'
+            "parcel- og rækkehuse",
+            "ejerlejligheder",
+            "fritidshuse",
         ]
         self._filtered_rows = filtered_rows
 
     def _process_df(self):
         columns = [
-            'Periode', 'Pris pr. m2', 'Ændring', 'Ændring 1 år',
-            'Ændring siden 1992'
+            "Periode",
+            "Pris pr. m2",
+            "Ændring",
+            "Ændring 1 år",
+            "Ændring siden 1992",
         ]
 
         if not self._filtered_rows:
             return pd.DataFrame(columns=columns)
         else:
             df = pd.DataFrame(self._filtered_rows)
-            df = df.loc[:, (df != '').any()]
+            df = df.loc[:, (df != "").any()]
             df.columns = columns
         return df
 
     def _attach_metadata(self, processed_df):
-        processed_df.attrs['area_name'] = self._area_name
-        processed_df.attrs['property_type'] = self._property_types[
+        processed_df.attrs["area_name"] = self._area_name
+        processed_df.attrs["property_type"] = self._property_types[
             self._property_type_idx
         ]
 
@@ -173,25 +186,23 @@ class DataFrameBuilder:
 def _fetch_df(prepared_req, property_type_idx):
     area_name, table_rows = _fetch_boliga_price_dev(prepared_req)
     if len(area_name) == 0:
-        raise Exception(
-            f'No data found for area_code={area_name}, ' +
-            f'property_type_idx={property_type_idx}'
+        raise _FetchError(
+            f"No data found for area_code={area_name}, "
+            + f"property_type_idx={property_type_idx}"
         )
     filtered_rows = _filter_rows(table_rows)
-    df_builder = DataFrameBuilder(
-        area_name, property_type_idx, filtered_rows
-    )
+    df_builder = _DataFrameBuilder(area_name, property_type_idx, filtered_rows)
     df = df_builder.prepared_df
     return df
 
 
 def _get_df(area_code, property_type_idx, cache):
     # 'data': 0 = pris pr. m2; 1 = antal handler
-    params = {'area': area_code, 'type': property_type_idx, 'data': 0}
-    headers = {'User-Agent': 'Mozilla/5.0'}
+    params = {"area": area_code, "type": property_type_idx, "data": 0}
+    headers = {"User-Agent": "Mozilla/5.0"}
     req = requests.Request(
-        'GET',
-        'https://www.boliga.dk/boligpriser/resultater',
+        "GET",
+        "https://www.boliga.dk/boligpriser/resultater",
         params=params,
         headers=headers,
     )
@@ -199,7 +210,7 @@ def _get_df(area_code, property_type_idx, cache):
     prepared_req = req.prepare()
     cache_key_source = prepared_req.url
     cache_path = cache.make_cache_path(cache_key_source)
-    failed_marker = cache_path.with_suffix('.failed')
+    failed_marker = cache_path.with_suffix(".failed")
 
     if failed_marker.exists():
         return None
@@ -237,14 +248,14 @@ def _get_valid_latest_idx(df):
     max_i = min(n_tries, len(df))
 
     for i in range(max_i):
-        price = float(df['Pris pr. m2'].iloc[i])
+        price = float(df["Pris pr. m2"].iloc[i])
         if not np.isclose(price, 0.0):
             return i
     raise ValueError
 
 
 def _get_total_change_pct(df, latest_idx):
-    total_change_pct = df['Ændring siden 1992'].iloc[latest_idx]
+    total_change_pct = df["Ændring siden 1992"].iloc[latest_idx]
     # Remove ' %'
     total_change_pct = total_change_pct[:-2]
     total_change_pct = float(total_change_pct)
@@ -256,7 +267,7 @@ def _extract_year(period_str):
 
 
 def _get_n_years(df, latest_idx):
-    periods = df['Periode']
+    periods = df["Periode"]
     first_year = _extract_year(periods.iloc[-1])
     last_year = _extract_year(periods.iloc[latest_idx])
     n_years = last_year - first_year
@@ -264,7 +275,7 @@ def _get_n_years(df, latest_idx):
 
 
 def _calc_avg_yearly_change_pct(total_change_pct, n_years):
-    avg_yearly_change = (1 + 0.01 * total_change_pct)**(1/n_years) - 1
+    avg_yearly_change = (1 + 0.01 * total_change_pct) ** (1 / n_years) - 1
     avg_yearly_change_pct = avg_yearly_change * 100.0
     return avg_yearly_change_pct
 
@@ -290,16 +301,16 @@ def _get_return_data(dfs):
         avg_yearly_change_pct, total_change_pct = _calc_returns(df, latest_idx)
 
         table_entry = {
-            'Area name': df.attrs['area_name'],
-            'Property type': df.attrs['property_type'],
-            'Average annual change (%)': round(avg_yearly_change_pct, 2),
-            'Total change (%)': round(total_change_pct, 2)
+            "Area name": df.attrs["area_name"],
+            "Property type": df.attrs["property_type"],
+            "Average annual change (%)": round(avg_yearly_change_pct, 2),
+            "Total change (%)": round(total_change_pct, 2),
         }
 
         return_data.append(table_entry)
 
     return_data.sort(
-        key=lambda entry: entry['Average annual change (%)'], reverse=True
+        key=lambda entry: entry["Average annual change (%)"], reverse=True
     )
 
     return return_data
@@ -308,9 +319,9 @@ def _get_return_data(dfs):
 def _save_table(return_data):
     keys = return_data[0].keys()
 
-    output_dir = pathlib.Path('outputs')
+    output_dir = pathlib.Path("outputs")
     output_dir.mkdir(exist_ok=True)
-    with open(output_dir / 'real_estate_returns.csv', 'w', newline='') as f:
+    with open(output_dir / "real_estate_returns.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=keys)
         writer.writeheader()
         writer.writerows(return_data)
@@ -327,5 +338,5 @@ def main():
     _save_table(return_data)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

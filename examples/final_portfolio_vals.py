@@ -10,22 +10,25 @@ from personal_economy import home_financing, io_utils
 
 
 def _make_configs(
-        home_prices, init_cash, loan_amounts, loan_interest_rates,
-        home_appreciation_rates
+    home_prices,
+    init_cash,
+    loan_amounts,
+    loan_interest_rates,
+    home_appreciation_rates,
 ):
     configs = [
         home_financing.HomeFinancingConfig(
             home_price=hp,
             init_cash=init_cash,
-            loan_amount=l,
+            loan_amount=loan,
             loan_interest_rate=lr,
-            home_appreciation_rate=hr
+            home_appreciation_rate=hr,
         )
-        for hp, l, lr, hr in product(
+        for hp, loan, lr, hr in product(
             home_prices,
             loan_amounts,
             loan_interest_rates,
-            home_appreciation_rates
+            home_appreciation_rates,
         )
     ]
     return configs
@@ -40,12 +43,12 @@ def _get_final_val(cfg):
 def _worker(cfg: home_financing.HomeFinancingConfig):
     final_val = _get_final_val(cfg)
     table_row = {
-        'home_price': cfg.home_price,
-        'init_cash': cfg.init_cash,
-        'loan_amount': cfg.loan_amount,
-        'loan_interest_rate': cfg.loan_interest_rate,
-        'home_appreciation_rate': cfg.home_appreciation_rate,
-        'final_value': final_val,
+        "home_price": cfg.home_price,
+        "init_cash": cfg.init_cash,
+        "loan_amount": cfg.loan_amount,
+        "loan_interest_rate": cfg.loan_interest_rate,
+        "home_appreciation_rate": cfg.home_appreciation_rate,
+        "final_value": final_val,
     }
     return table_row
 
@@ -63,7 +66,7 @@ def _get_df(configs: list, cache_path: pathlib.Path) -> pd.DataFrame:
 
 def _main():
     output = io_utils.OutputManager(
-        home_financing.OUTPUT_TYPE_DIR, base_dir='outputs'
+        home_financing.OUTPUT_TYPE_DIR, base_dir="outputs"
     )
 
     home_prices = [5e6]
@@ -73,41 +76,44 @@ def _main():
     home_appreciation_rates = np.arange(0.01, 0.09, 0.01, dtype=float)
 
     configs = _make_configs(
-        home_prices, init_cash, loan_amounts, loan_interest_rates,
-        home_appreciation_rates
+        home_prices,
+        init_cash,
+        loan_amounts,
+        loan_interest_rates,
+        home_appreciation_rates,
     )
 
-    cache_path = output.cache_path('final_portfolio_values.pkl')
+    cache_path = output.cache_path("final_portfolio_values.pkl")
     df = _get_df(configs, cache_path)
 
     target_hr = 0.07
-
-    subset = df.query('home_appreciation_rate == @target_hr')
+    subset = df.query(f"home_appreciation_rate == {target_hr}")
     wide = subset.pivot(
-        index='loan_amount',
-        columns='loan_interest_rate',
-        values='final_value'
+        index="loan_amount", columns="loan_interest_rate", values="final_value"
     )
 
-    fig, ax = plt.subplots(figsize=(6,4))
+    fig, ax = plt.subplots(figsize=(6, 4))
     wide.plot(ax=ax)
-    ax.set_xlabel('Loan amount')
-    ax.set_ylabel('Final portfolio value')
-    ax.set_title('Final value vs loan amount for different interest rates')
+    ax.set_xlabel("Loan amount")
+    ax.set_ylabel("Final portfolio value")
+    ax.set_title("Final value vs loan amount for different interest rates")
 
     handles, labels = ax.get_legend_handles_labels()
 
-    formatted_labels = [f'{float(lbl):.2f}' for lbl in labels]
+    formatted_labels = [f"{float(lbl):.2f}" for lbl in labels]
 
     ax.legend(
-        handles, formatted_labels, title='Interest rate', fontsize=8,
-        loc='best'
+        handles,
+        formatted_labels,
+        title="Interest rate",
+        fontsize=8,
+        loc="best",
     )
     fig.tight_layout()
 
-    output_path = output.file_path('final_portfolio_vals.pdf')
+    output_path = output.file_path("final_portfolio_vals.pdf")
     fig.savefig(output_path)
-    
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     _main()

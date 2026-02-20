@@ -26,22 +26,22 @@ class OutputManager:
         return self._prepare(self._root / filename)
 
     def cache_path(self, filename: str) -> Path:
-        return self._prepare(self._root / 'cache' / filename)
+        return self._prepare(self._root / "cache" / filename)
 
 
 def load_pkl(path):
-    with open(path, 'rb') as f:
+    with open(path, "rb") as f:
         data = pickle.load(f)
     return data
 
 
 def save_pkl(path, data):
-    with open(path, 'wb') as f:
+    with open(path, "wb") as f:
         pickle.dump(data, f)
 
 
 def get_urls_by_company(input_path):
-    urls_by_company = np.loadtxt(fname=input_path, dtype=str, delimiter=',')
+    urls_by_company = np.loadtxt(fname=input_path, dtype=str, delimiter=",")
     return urls_by_company
 
 
@@ -51,7 +51,7 @@ def get_assets_df_from_xlsx(input_path):
 
 
 def _read_yaml(yaml_file):
-    with open(yaml_file, 'r') as f:
+    with open(yaml_file, "r") as f:
         file_contents = yaml.safe_load(f)
     return file_contents
 
