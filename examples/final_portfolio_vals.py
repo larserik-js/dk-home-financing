@@ -72,13 +72,13 @@ def _get_df(configs: list, cache_path: pathlib.Path) -> pd.DataFrame:
     return df
 
 
-def _plot_by_loan_amounts(ax, df, target_hr=0.07, target_hp=1e7):
+def _plot_by_loan_amounts(ax, df, target_hr=0.06, target_lr=0.04):
     subset = df[
         np.isclose(df["home_appreciation_rate"], target_hr)
-        & np.isclose(df["home_price"], target_hp)
+        & np.isclose(df["loan_interest_rate"], target_lr)
     ]
     wide = subset.pivot(
-        index="loan_amount", columns="loan_interest_rate", values="final_value"
+        index="loan_amount", columns="home_price", values="final_value"
     )
     if wide.dropna(how="all").empty:
         ax.text(0.5, 0.5, "No valid results", ha="center", va="center")
@@ -88,13 +88,13 @@ def _plot_by_loan_amounts(ax, df, target_hr=0.07, target_hp=1e7):
     wide.plot(ax=ax)
     ax.set_xlabel("Loan amount")
     ax.yaxis.set_major_formatter(
-        ticker.FuncFormatter(lambda v, _: f'{v/1e6:.0f}')
+        ticker.FuncFormatter(lambda v, _: f"{v / 1e6:.0f}")
     )
-
     ax.set_ylabel("Final value (millions)")
     ax.set_title(
-        f"Home appreciation rate = {target_hr}, home price = {target_hp}",
-        size=_TITLE_SIZE
+        f"Home appreciation rate = {target_hr}, "
+        f"loan interest rate = {target_lr}",
+        size=_TITLE_SIZE,
     )
 
     handles, labels = ax.get_legend_handles_labels()
@@ -104,9 +104,9 @@ def _plot_by_loan_amounts(ax, df, target_hr=0.07, target_hp=1e7):
     ax.legend(
         handles,
         formatted_labels,
-        title="Interest rate",
+        title="Home price",
         title_fontsize=_LEGEND_TITLE_SIZE,
-        fontsize=8,
+        fontsize=6,
         loc="best",
     )
 
@@ -131,12 +131,11 @@ def _plot_by_home_prices(ax, df, target_l=5e6, target_lr=0.04):
 
     ax.set_xlabel("Home price")
     ax.yaxis.set_major_formatter(
-        ticker.FuncFormatter(lambda v, _: f'{v/1e6:.0f}')
+        ticker.FuncFormatter(lambda v, _: f"{v / 1e6:.0f}")
     )
-
     ax.set_title(
         f"Loan amount = {target_l}, interest rate = {target_lr}",
-        size=_TITLE_SIZE
+        size=_TITLE_SIZE,
     )
 
     handles, labels = ax.get_legend_handles_labels()
@@ -169,7 +168,7 @@ def _main():
         home_financing.OUTPUT_TYPE_DIR, base_dir="outputs"
     )
 
-    home_prices = np.arange(5e6, 13e6, 5e5)
+    home_prices = np.arange(5e6, 13e6, 1e6)
     init_cash = 6.7e6
     loan_amounts = np.arange(1.5e6, 6.0e6, 5e4, dtype=float)
     loan_interest_rates = np.arange(0.02, 0.07, 0.01, dtype=float)
