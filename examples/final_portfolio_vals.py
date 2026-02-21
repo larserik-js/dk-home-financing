@@ -17,7 +17,7 @@ def _make_configs(
     home_appreciation_rates,
 ):
     configs = [
-        home_financing.HomeFinancingConfig(
+        home_financing.Config(
             home_price=hp,
             init_cash=init_cash,
             loan_amount=loan,
@@ -36,11 +36,14 @@ def _make_configs(
 
 def _get_final_val(cfg):
     results = home_financing.calc_results(cfg)
-    final_val = results.total_values.values[-1]
+    if results is not None:
+        final_val = results.total_values.values[-1]
+    else:
+        final_val = np.nan
     return final_val
 
 
-def _worker(cfg: home_financing.HomeFinancingConfig):
+def _worker(cfg: home_financing.Config):
     final_val = _get_final_val(cfg)
     table_row = {
         "home_price": cfg.home_price,
@@ -64,11 +67,18 @@ def _get_df(configs: list, cache_path: pathlib.Path) -> pd.DataFrame:
     return df
 
 
-def _plot_by_loan_amounts(ax, df, target_hr=0.07):
-    subset = df.query(f"home_appreciation_rate == {target_hr}")
+def _plot_by_loan_amounts(ax, df, target_hr=0.07, target_hp=1e7):
+    subset = df[
+        np.isclose(df["home_appreciation_rate"], target_hr)
+        & np.isclose(df["home_price"], target_hp)
+    ]
     wide = subset.pivot(
         index="loan_amount", columns="loan_interest_rate", values="final_value"
     )
+    if wide.dropna(how="all").empty:
+        ax.text(0.5, 0.5, "No valid results", ha="center", va="center")
+        ax.set_axis_off()
+        return
 
     wide.plot(ax=ax)
     ax.set_xlabel("Loan amount")
@@ -88,13 +98,21 @@ def _plot_by_loan_amounts(ax, df, target_hr=0.07):
     )
 
 
-def _plot_by_home_prices(ax, df, target_lr=0.04):
-    subset = df.query(f"loan_interest_rate == {target_lr}")
+def _plot_by_home_prices(ax, df, target_l=5e6, target_lr=0.04):
+    subset = df[
+        np.isclose(df["loan_amount"], target_l)
+        & np.isclose(df["loan_interest_rate"], target_lr)
+    ]
+
     wide = subset.pivot(
         index="home_price",
         columns="home_appreciation_rate",
-        values="final_value"
+        values="final_value",
     )
+    if wide.dropna(how="all").empty:
+        ax.text(0.5, 0.5, "No valid results", ha="center", va="center")
+        ax.set_axis_off()
+        return
 
     wide.plot(ax=ax)
     ax.set_xlabel("Home price")
@@ -130,9 +148,9 @@ def _main():
         home_financing.OUTPUT_TYPE_DIR, base_dir="outputs"
     )
 
-    home_prices = [5e6]
+    home_prices = np.arange(5e6, 13e6, 5e5)
     init_cash = 6.7e6
-    loan_amounts = np.arange(1.5e6, 5.0e6, 5e4, dtype=float)
+    loan_amounts = np.arange(1.5e6, 6.0e6, 5e4, dtype=float)
     loan_interest_rates = np.arange(0.02, 0.07, 0.01, dtype=float)
     home_appreciation_rates = np.arange(0.01, 0.09, 0.01, dtype=float)
 
@@ -146,6 +164,8 @@ def _main():
 
     cache_path = output.cache_path("final_portfolio_values.pkl")
     df = _get_df(configs, cache_path)
+
+    df.to_csv(output.cache_path("dataframe.csv"))
 
     fig = _plot(df)
 
