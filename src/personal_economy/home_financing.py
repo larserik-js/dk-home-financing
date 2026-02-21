@@ -1,5 +1,4 @@
 from dataclasses import dataclass, field
-import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -18,7 +17,7 @@ OUTPUT_TYPE_DIR = "home_financing"
 
 
 @dataclass
-class HomeFinancingConfig:
+class Config:
     home_price: float = field(default=1e7, metadata={"help": "The home price"})
     init_cash: float = field(
         default=5_100_000.00, metadata={"help": "Initial cash"}
@@ -164,9 +163,6 @@ def _calc_cash_after_loan(init_cash, realkredit_loan):
     cash_after_loan = (
         init_cash - realkredit_loan.down_payment - realkredit_loan.fees
     )
-    if cash_after_loan < 0.0:
-        print(f"Init cash insufficient! ({cash_after_loan} DKK)")
-        sys.exit()
     return cash_after_loan
 
 
@@ -270,9 +266,6 @@ class _MonthlyFunds(MonthlySequence):
             - self._taxes
         )
         residual_income_vals[0] += self._cash_after_loan
-        if np.any(residual_income_vals < 0.0):
-            print("Negative monthly residual income!")
-            sys.exit()
         return residual_income_vals
 
 
@@ -431,7 +424,7 @@ class _Results:
     total_values: TotalValues
 
 
-def calc_results(cfg):
+def calc_results(cfg: Config) -> _Results | None:
     realkredit_loan = _RealkreditLoan(
         cfg.loan_amount, cfg.home_price, cfg.loan_interest_rate
     )
@@ -441,6 +434,9 @@ def calc_results(cfg):
         cfg.loan_duration,
     )
     cash_after_loan = _calc_cash_after_loan(cfg.init_cash, realkredit_loan)
+
+    if cash_after_loan < 0.0:
+        return None
 
     home_values = _HomeValues(
         cfg.loan_duration, cfg.home_price, cfg.home_appreciation_rate
@@ -455,6 +451,8 @@ def calc_results(cfg):
         cash_after_loan,
         home_taxes,
     )
+    if np.any(monthly_funds.values < 0.0):
+        return None
 
     net_investment_values = _NetFinancialValues(
         cfg.loan_duration, cfg.financial_return_rate, monthly_funds
