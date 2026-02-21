@@ -3,10 +3,15 @@ from concurrent.futures import ProcessPoolExecutor
 import pathlib
 
 import matplotlib.pyplot as plt
+from matplotlib import ticker
 import numpy as np
 import pandas as pd
 
 from personal_economy import home_financing, io_utils
+
+
+_TITLE_SIZE = 8
+_LEGEND_TITLE_SIZE = 6
 
 
 def _make_configs(
@@ -82,8 +87,15 @@ def _plot_by_loan_amounts(ax, df, target_hr=0.07, target_hp=1e7):
 
     wide.plot(ax=ax)
     ax.set_xlabel("Loan amount")
-    ax.set_ylabel("Final portfolio value")
-    ax.set_title(f"Home appreciation rate = {target_hr}")
+    ax.yaxis.set_major_formatter(
+        ticker.FuncFormatter(lambda v, _: f'{v/1e6:.0f}')
+    )
+
+    ax.set_ylabel("Final value (millions)")
+    ax.set_title(
+        f"Home appreciation rate = {target_hr}, home price = {target_hp}",
+        size=_TITLE_SIZE
+    )
 
     handles, labels = ax.get_legend_handles_labels()
 
@@ -93,6 +105,7 @@ def _plot_by_loan_amounts(ax, df, target_hr=0.07, target_hp=1e7):
         handles,
         formatted_labels,
         title="Interest rate",
+        title_fontsize=_LEGEND_TITLE_SIZE,
         fontsize=8,
         loc="best",
     )
@@ -115,20 +128,28 @@ def _plot_by_home_prices(ax, df, target_l=5e6, target_lr=0.04):
         return
 
     wide.plot(ax=ax)
+
     ax.set_xlabel("Home price")
-    ax.set_ylabel("Final portfolio value")
-    ax.set_title(f"Loan interest rate = {target_lr}")
+    ax.yaxis.set_major_formatter(
+        ticker.FuncFormatter(lambda v, _: f'{v/1e6:.0f}')
+    )
+
+    ax.set_title(
+        f"Loan amount = {target_l}, interest rate = {target_lr}",
+        size=_TITLE_SIZE
+    )
 
     handles, labels = ax.get_legend_handles_labels()
 
-    formatted_labels = [f"{float(lbl):.2f}" for lbl in labels]
+    formatted_labels = [f"{float(lbl):.3f}" for lbl in labels]
 
     ax.legend(
         handles,
         formatted_labels,
         title="Home appreciation rate",
-        fontsize=8,
-        loc="best",
+        title_fontsize=_LEGEND_TITLE_SIZE,
+        fontsize=6,
+        loc="lower left",
     )
 
 
@@ -152,7 +173,7 @@ def _main():
     init_cash = 6.7e6
     loan_amounts = np.arange(1.5e6, 6.0e6, 5e4, dtype=float)
     loan_interest_rates = np.arange(0.02, 0.07, 0.01, dtype=float)
-    home_appreciation_rates = np.arange(0.01, 0.09, 0.01, dtype=float)
+    home_appreciation_rates = np.arange(0.05, 0.08, 0.005, dtype=float)
 
     configs = _make_configs(
         home_prices,
@@ -162,7 +183,7 @@ def _main():
         home_appreciation_rates,
     )
 
-    cache_path = output.cache_path("final_portfolio_values.pkl")
+    cache_path = output.cache_path("final_portfolio_vals.pkl")
     df = _get_df(configs, cache_path)
 
     df.to_csv(output.cache_path("dataframe.csv"))
