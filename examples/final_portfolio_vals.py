@@ -64,8 +64,7 @@ def _get_df(configs: list, cache_path: pathlib.Path) -> pd.DataFrame:
     return df
 
 
-def _plot_by_loan_amounts(ax, df):
-    target_hr = 0.07
+def _plot_by_loan_amounts(ax, df, target_hr=0.07):
     subset = df.query(f"home_appreciation_rate == {target_hr}")
     wide = subset.pivot(
         index="loan_amount", columns="loan_interest_rate", values="final_value"
@@ -74,7 +73,7 @@ def _plot_by_loan_amounts(ax, df):
     wide.plot(ax=ax)
     ax.set_xlabel("Loan amount")
     ax.set_ylabel("Final portfolio value")
-    ax.set_title("Final value vs loan amount for different interest rates")
+    ax.set_title(f"Home appreciation rate = {target_hr}")
 
     handles, labels = ax.get_legend_handles_labels()
 
@@ -89,10 +88,37 @@ def _plot_by_loan_amounts(ax, df):
     )
 
 
+def _plot_by_home_prices(ax, df, target_lr=0.04):
+    subset = df.query(f"loan_interest_rate == {target_lr}")
+    wide = subset.pivot(
+        index="home_price",
+        columns="home_appreciation_rate",
+        values="final_value"
+    )
+
+    wide.plot(ax=ax)
+    ax.set_xlabel("Home price")
+    ax.set_ylabel("Final portfolio value")
+    ax.set_title(f"Loan interest rate = {target_lr}")
+
+    handles, labels = ax.get_legend_handles_labels()
+
+    formatted_labels = [f"{float(lbl):.2f}" for lbl in labels]
+
+    ax.legend(
+        handles,
+        formatted_labels,
+        title="Home appreciation rate",
+        fontsize=8,
+        loc="best",
+    )
+
+
 def _plot(df):
     fig, axs = plt.subplots(1, 2, figsize=(8, 4))
 
     _plot_by_loan_amounts(axs[0], df)
+    _plot_by_home_prices(axs[1], df)
 
     fig.tight_layout()
 
