@@ -64,6 +64,41 @@ def _get_df(configs: list, cache_path: pathlib.Path) -> pd.DataFrame:
     return df
 
 
+def _plot_by_loan_amounts(ax, df):
+    target_hr = 0.07
+    subset = df.query(f"home_appreciation_rate == {target_hr}")
+    wide = subset.pivot(
+        index="loan_amount", columns="loan_interest_rate", values="final_value"
+    )
+
+    wide.plot(ax=ax)
+    ax.set_xlabel("Loan amount")
+    ax.set_ylabel("Final portfolio value")
+    ax.set_title("Final value vs loan amount for different interest rates")
+
+    handles, labels = ax.get_legend_handles_labels()
+
+    formatted_labels = [f"{float(lbl):.2f}" for lbl in labels]
+
+    ax.legend(
+        handles,
+        formatted_labels,
+        title="Interest rate",
+        fontsize=8,
+        loc="best",
+    )
+
+
+def _plot(df):
+    fig, axs = plt.subplots(1, 2, figsize=(8, 4))
+
+    _plot_by_loan_amounts(axs[0], df)
+
+    fig.tight_layout()
+
+    return fig
+
+
 def _main():
     output = io_utils.OutputManager(
         home_financing.OUTPUT_TYPE_DIR, base_dir="outputs"
@@ -86,30 +121,7 @@ def _main():
     cache_path = output.cache_path("final_portfolio_values.pkl")
     df = _get_df(configs, cache_path)
 
-    target_hr = 0.07
-    subset = df.query(f"home_appreciation_rate == {target_hr}")
-    wide = subset.pivot(
-        index="loan_amount", columns="loan_interest_rate", values="final_value"
-    )
-
-    fig, ax = plt.subplots(figsize=(6, 4))
-    wide.plot(ax=ax)
-    ax.set_xlabel("Loan amount")
-    ax.set_ylabel("Final portfolio value")
-    ax.set_title("Final value vs loan amount for different interest rates")
-
-    handles, labels = ax.get_legend_handles_labels()
-
-    formatted_labels = [f"{float(lbl):.2f}" for lbl in labels]
-
-    ax.legend(
-        handles,
-        formatted_labels,
-        title="Interest rate",
-        fontsize=8,
-        loc="best",
-    )
-    fig.tight_layout()
+    fig = _plot(df)
 
     output_path = output.file_path("final_portfolio_vals.pdf")
     fig.savefig(output_path)
