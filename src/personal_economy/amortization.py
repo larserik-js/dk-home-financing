@@ -6,11 +6,19 @@ from .utils import MonthlySequence
 
 
 class AmortizedLoan(MonthlySequence):
-    def __init__(self, init_principal, eff_interest_rate, loan_duration):
+    def __init__(
+        self,
+        init_principal,
+        eff_interest_rate,
+        loan_duration,
+        n_interest_only_years=0,
+    ):
         super().__init__(loan_duration)
         self._init_principal = init_principal
         self._eff_interest_rate = eff_interest_rate
         self._loan_duration = loan_duration
+        self._n_interest_only_years = n_interest_only_years
+        self._n_interest_only_months = n_interest_only_years * 12
         self._total_months = loan_duration * 12
         self._values = self._calc_values()
 
@@ -20,13 +28,19 @@ class AmortizedLoan(MonthlySequence):
         return monthly_interest_rate
 
     @cached_property
-    def monthly_payment(self):
+    def monthly_payment_after_interest_only_period(self):
+        n_months_after_io_period = (
+            self._total_months - self._n_interest_only_months
+        )
         monthly_payment = self._init_principal * (
             (
                 self.monthly_interest_rate
-                * (1 + self.monthly_interest_rate) ** self._total_months
+                * (1 + self.monthly_interest_rate) ** n_months_after_io_period
             )
-            / ((1 + self.monthly_interest_rate) ** self._total_months - 1)
+            / (
+                (1 + self.monthly_interest_rate) ** n_months_after_io_period
+                - 1
+            )
         )
         return monthly_payment
 
@@ -39,7 +53,13 @@ class AmortizedLoan(MonthlySequence):
 
         for month in range(self._total_months):
             interest = remaining_principal * self.monthly_interest_rate
-            principal = self.monthly_payment - interest
+
+            if month < self._n_interest_only_months:
+                principal = 0.0
+            else:
+                principal = (
+                    self.monthly_payment_after_interest_only_period - interest
+                )
 
             principal_values[month + 1] = principal
             interest_values[month + 1] = interest
@@ -61,10 +81,11 @@ class AmortizedLoan(MonthlySequence):
         return remaining_debt_vals
 
     def print_schedule(self):
-        for month, (principal, interest) in enumerate(
+        for month, (principal, interest, total) in enumerate(
             zip(
                 self.payment_schedule["principal_values"],
                 self.payment_schedule["interest_values"],
+                self.payment_schedule["total_values"],
             )
         ):
             if month == 0:
@@ -72,5 +93,5 @@ class AmortizedLoan(MonthlySequence):
             print(
                 f"{month}: {principal:.2f} (principal) + "
                 + f"{interest:.2f} (interest) "
-                f"= {self.monthly_payment:.2f} (total)"
+                f"= {total:.2f} (total)"
             )
