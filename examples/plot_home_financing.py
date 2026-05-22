@@ -47,7 +47,8 @@ def _print_info(cfg, results):
         1
     ]
     print(
-        f"- Each month, pay {monthly_payment:.2f} DKK " + "in loan payments."
+        f"- Each month, pay {monthly_payment:.2f} DKK " + "in loan payments "
+        "(increases after interest-only period)!"
     )
     print("- Each month, invest the residual household income).")
     print(

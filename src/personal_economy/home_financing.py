@@ -34,6 +34,9 @@ class Config:
     loan_duration: int = field(
         default=30, metadata={"help": "The loan duration (in years)"}
     )
+    interest_only_years: int = field(
+        default=0, metadata={"help": "Number of interest-only years"}
+    )
     loan_interest_rate: float = field(
         default=0.04, metadata={"help": "The loan interest rate"}
     )
@@ -432,6 +435,7 @@ def calc_results(cfg: Config) -> _Results | None:
         realkredit_loan.init_principal,
         realkredit_loan.eff_interest_rate,
         cfg.loan_duration,
+        n_interest_only_years=cfg.interest_only_years,
     )
     cash_after_loan = _calc_cash_after_loan(cfg.init_cash, realkredit_loan)
 
