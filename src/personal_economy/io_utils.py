@@ -53,6 +53,8 @@ def get_assets_df_from_xlsx(input_path):
 def _read_yaml(yaml_file):
     with open(yaml_file, "r") as f:
         file_contents = yaml.safe_load(f)
+    if file_contents is None:
+        raise ValueError(f"YAML file is empty: {yaml_file}")
     return file_contents
 
 
