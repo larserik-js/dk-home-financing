@@ -1,0 +1,129 @@
+from dataclasses import fields
+
+import numpy as np
+import pytest
+
+from personal_economy import home_financing
+from personal_economy.home_financing import Config, calc_results
+
+# Defaults: home price 10M, loan 5M, so the loan-to-value ratio is 0.5.
+
+# Kurstab (2 %) + kursskæring (0.25 %) of the nominal loan amount.
+DEFAULT_INIT_PRINCIPAL = 5e6 + 0.02 * 5e6 + 0.0025 * 5e6
+
+# Reduced tinglysningsafgift + ekspeditionsgebyr + kurtage + kurssikring
+# + lawyer fees.
+DEFAULT_FEES = (
+    0.25 * (1825 + 0.0145 * 5e6) + 9000 + 0.0015 * 5e6 + 0.005 * 5e6 + 8000
+)
+
+
+@pytest.fixture
+def results() -> home_financing._Results:
+    results = calc_results(Config())
+    assert results is not None
+    return results
+
+
+# --- Config -----------------------------------------------------------------
+
+
+def test_every_config_field_has_a_default_and_help_text():
+    for f in fields(Config):
+        assert f.default is not None, f.name
+        assert f.metadata.get("help"), f.name
+
+
+# --- Realkredit loan --------------------------------------------------------
+
+
+def test_loan_to_value_ratio_and_down_payment(results):
+    loan = results.realkredit_loan
+    assert loan.loan_to_value_ratio == pytest.approx(0.5)
+    assert loan.down_payment == pytest.approx(5e6)
+
+
+def test_init_principal_includes_kurstab_and_kursskaering(results):
+    assert results.realkredit_loan.init_principal == pytest.approx(
+        DEFAULT_INIT_PRINCIPAL
+    )
+
+
+def test_fees(results):
+    assert results.realkredit_loan.fees == pytest.approx(DEFAULT_FEES)
+
+
+@pytest.mark.parametrize(
+    "loan_amount, expected_bidrag",
+    [
+        # All of the loan is in the lowest bracket (up to 40 %).
+        (3e6, 0.0033),
+        # 40 % at 0.33 %, 10 % at 0.8 %, weighted by share of the loan.
+        (5e6, (0.4 * 0.0033 + 0.1 * 0.008) / 0.5),
+        # Exactly the top of the highest bracket (80 %).
+        (8e6, (0.4 * 0.0033 + 0.2 * 0.008 + 0.2 * 0.01) / 0.8),
+    ],
+)
+def test_eff_interest_rate_adds_weighted_bidrag(loan_amount, expected_bidrag):
+    # Enough cash and income that every loan amount is feasible.
+    cfg = Config(
+        loan_amount=loan_amount,
+        init_cash=1e7,
+        init_net_monthly_income=100_000,
+    )
+    results = calc_results(cfg)
+    assert results is not None
+    assert results.realkredit_loan.eff_interest_rate == pytest.approx(
+        cfg.loan_interest_rate + expected_bidrag
+    )
+
+
+# --- Amortized loan ---------------------------------------------------------
+
+
+def test_amortized_loan_repays_the_init_principal(results):
+    sched = results.amortized_loan.payment_schedule
+    assert sched["principal_values"].sum() == pytest.approx(
+        DEFAULT_INIT_PRINCIPAL
+    )
+
+
+def test_amortized_loan_uses_eff_interest_rate(results):
+    first_interest = results.amortized_loan.payment_schedule[
+        "interest_values"
+    ][1]
+    expected = (
+        DEFAULT_INIT_PRINCIPAL * results.realkredit_loan.eff_interest_rate / 12
+    )
+    assert first_interest == pytest.approx(expected)
+
+
+def test_interest_only_years_delay_repayment():
+    cfg = Config(interest_only_years=5)
+    results = calc_results(cfg)
+    assert results is not None
+    principal = results.amortized_loan.payment_schedule["principal_values"]
+    np.testing.assert_allclose(principal[: 5 * 12 + 1], 0.0)
+    assert np.all(principal[5 * 12 + 1 :] > 0.0)
+
+
+# --- Feasibility ------------------------------------------------------------
+
+
+def test_cash_after_loan_is_invested_in_the_first_month(results):
+    monthly_payment = results.amortized_loan.payment_schedule["total_values"]
+    # Month 0 has no payment, so its funds are the leftover cash plus the
+    # initial debt service capacity (net income - disposable income).
+    expected = (5_100_000 - 5e6 - DEFAULT_FEES) + (50_000 - 20_000)
+    assert monthly_payment[0] == pytest.approx(0.0)
+    assert results.monthly_funds.values[0] == pytest.approx(expected)
+
+
+def test_no_results_when_cash_does_not_cover_down_payment_and_fees():
+    cfg = Config(init_cash=5e6)
+    assert calc_results(cfg) is None
+
+
+def test_no_results_when_income_does_not_cover_monthly_payments():
+    cfg = Config(init_net_monthly_income=25_000)
+    assert calc_results(cfg) is None
