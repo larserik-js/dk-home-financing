@@ -299,18 +299,18 @@ class _NetFinancialValues(MonthlySequence):
         return gross_returns
 
     def _calc_taxes(self):
-        yearly_gross_values = self._monthly_to_yearly(self._gross_returns)
+        yearly_gains = np.diff(self._gross_returns[::12], prepend=0.0)
         yearly_taxes = tax.calc_bracket_taxes(
             cutoff=tax.EQUITY_TAX_CUTOFF,
             low_rate=tax.EQUITY_TAX_RATE_LOW,
             high_rate=tax.EQUITY_TAX_RATE_HIGH,
-            taxable_values=yearly_gross_values,
+            taxable_values=yearly_gains,
         )
         monthly_taxes = self._yearly_to_monthly(yearly_taxes)
         return monthly_taxes
 
     def _calc_net_returns(self):
-        net_returns = self._gross_returns - self._taxes
+        net_returns = self._gross_returns - np.cumsum(self._taxes)
         return net_returns
 
     def _calc_values(self):
