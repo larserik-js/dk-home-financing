@@ -1,0 +1,122 @@
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from personal_economy import home_financing, tax
+from personal_economy.home_financing import Config, calc_results
+
+
+def _yearly_home_tax(home_value: float) -> float:
+    # Public assessment ≈ 80 % of the home value, land ≈ 60 % of the
+    # assessment, and both are taxed on 80 % ("forsigtighedsprincippet").
+    taxable_property = 0.8 * 0.8 * home_value
+    taxable_land = 0.8 * 0.6 * 0.8 * home_value
+    property_tax = tax.EJENDOMSVAERDISKAT_LOW * min(
+        taxable_property, 9_200_000
+    ) + tax.EJENDOMSVAERDISKAT_HIGH * max(taxable_property - 9_200_000, 0.0)
+    land_tax = tax.GRUNDSKYLD * taxable_land
+    return property_tax + land_tax
+
+
+def _monthly_funds(values: np.ndarray) -> SimpleNamespace:
+    # _NetFinancialValues only reads .values from its monthly funds.
+    return SimpleNamespace(values=values)
+
+
+# --- Home values ------------------------------------------------------------
+
+
+def test_home_values_are_yearly_and_appreciate_continuously():
+    home_values = home_financing._HomeValues(
+        n_years=30, home_price=1e7, home_appreciation_rate=0.07
+    )
+    np.testing.assert_allclose(home_values.ts, np.arange(31))
+    assert home_values.values[0] == pytest.approx(1e7)
+    assert home_values.values[-1] == pytest.approx(1e7 * np.exp(0.07 * 30))
+
+
+# --- Home taxes -------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "home_price",
+    [
+        # Taxable property value 6.4M: only the low rate.
+        1e7,
+        # Taxable property value 9.6M: 0.4M above the 9.2M cutoff.
+        1.5e7,
+    ],
+)
+def test_home_taxes_are_spread_evenly_over_the_year(home_price):
+    home_values = home_financing._HomeValues(
+        n_years=2, home_price=home_price, home_appreciation_rate=0.0
+    )
+    home_taxes = home_financing._HomeTaxes(2, home_values)
+    expected_monthly = _yearly_home_tax(home_price) / 12
+    assert home_taxes.values[0] == pytest.approx(0.0)
+    np.testing.assert_allclose(home_taxes.values[1:], expected_monthly)
+
+
+def test_home_taxes_follow_the_home_value_at_year_end():
+    home_values = home_financing._HomeValues(
+        n_years=2, home_price=1e7, home_appreciation_rate=0.07
+    )
+    home_taxes = home_financing._HomeTaxes(2, home_values)
+    year_2 = home_taxes.values[13:25]
+    np.testing.assert_allclose(
+        year_2, _yearly_home_tax(home_values.values[2]) / 12
+    )
+
+
+def test_home_taxes_reduce_monthly_funds():
+    with_cheap_home = calc_results(Config(home_price=9e6, loan_amount=4e6))
+    with_default_home = calc_results(Config())
+    assert with_cheap_home is not None
+    assert with_default_home is not None
+    # Same down payment (5M), so the difference in month 1 comes from the
+    # smaller loan payment and the lower home taxes.
+    assert (
+        with_cheap_home.monthly_funds.values[1]
+        > with_default_home.monthly_funds.values[1]
+    )
+
+
+# --- Net investment values --------------------------------------------------
+
+
+def test_no_returns_and_no_taxes_at_zero_return_rate():
+    funds = np.full(12 * 2 + 1, 1000.0)
+    net_values = home_financing._NetFinancialValues(
+        2, 0.0, _monthly_funds(funds)
+    )
+    np.testing.assert_allclose(net_values.values, np.cumsum(funds))
+
+
+# --- Total values -----------------------------------------------------------
+
+
+def test_total_value_is_home_plus_investments_minus_remaining_debt():
+    results = calc_results(Config())
+    assert results is not None
+    total = results.total_values.values
+    # The loan's values are the remaining debt as negative numbers.
+    expected_start = (
+        results.home_values.values[0]
+        + results.net_investment_values.values[0]
+        + results.amortized_loan.values[0]
+    )
+    expected_end = (
+        results.home_values.values[-1]
+        + results.net_investment_values.values[-1]
+        + results.amortized_loan.values[-1]
+    )
+    assert total[0] == pytest.approx(expected_start)
+    assert total[-1] == pytest.approx(expected_end)
+
+
+def test_loan_is_fully_repaid_at_the_end():
+    results = calc_results(Config())
+    assert results is not None
+    assert results.amortized_loan.values[0] < 0.0
+    assert results.amortized_loan.values[-1] == pytest.approx(0.0, abs=1e-3)
