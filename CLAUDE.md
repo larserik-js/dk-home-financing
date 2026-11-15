@@ -23,7 +23,7 @@ Dependencies are managed with `uv` (Python 3.12).
   scripts (rebalancing, dividend dates, bonds, futures, home financing,
   leverage, returns). Inputs live in `inputs/` (`assets.xlsx`, YAML configs,
   `company_urls.txt`); generated files go to `outputs/` (gitignored) via
-  `io_utils.OutputManager`.
+  `output.OutputManager`.
 - **Rebalancing flow** (`diversification.calc_results`): validates the
   weights from `diversification_weights.yaml` (groups `assets` and `etfs`),
   builds `assets.AllAssets` (keyed by the `Category` column) and

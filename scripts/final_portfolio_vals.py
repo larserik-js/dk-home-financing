@@ -7,7 +7,8 @@ from matplotlib import ticker
 import numpy as np
 import pandas as pd
 
-from personal_economy import home_financing, io_utils
+from personal_economy import home_financing
+from personal_economy.output import OutputManager
 
 
 _TITLE_SIZE = 8
@@ -164,9 +165,7 @@ def _plot(df):
 
 
 def _main():
-    output = io_utils.OutputManager(
-        home_financing.OUTPUT_TYPE_DIR, base_dir="outputs"
-    )
+    output = OutputManager(home_financing.OUTPUT_TYPE_DIR, base_dir="outputs")
 
     home_prices = np.arange(5e6, 13e6, 1e6)
     init_cash = 6.7e6
