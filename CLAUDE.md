@@ -11,16 +11,16 @@ Dependencies are managed with `uv` (Python 3.12).
 - Single test: `uv run pytest tests/test_assets.py::test_name`
 - Lint: `uv run ruff check .`
 - Format: `uv run ruff format .` (line length 79, double quotes)
-- Run a tool: `uv run python examples/rebalancing.py` — run from the repo
-  root, not from `examples/` (scripts open `inputs/...` with relative paths,
+- Run a tool: `uv run python scripts/rebalancing.py` — run from the repo
+  root, not from `scripts/` (scripts open `inputs/...` with relative paths,
   despite what the README says).
 
-`examples/rebalancing.py` and `examples/bond_returns.py` need `API_KEY`
+`scripts/rebalancing.py` and `scripts/bond_returns.py` need `API_KEY`
 (ExchangeRate-API) in `.env` or the environment.
 
 ## Architecture
 
-- `src/personal_economy/` is the library; `examples/` are the entry-point
+- `src/personal_economy/` is the library; `scripts/` holds the entry-point
   scripts (rebalancing, dividend dates, bonds, futures, home financing,
   leverage, returns). Inputs live in `inputs/` (`assets.xlsx`, YAML configs,
   `company_urls.txt`); generated files go to `outputs/` (gitignored) via
@@ -37,7 +37,7 @@ Dependencies are managed with `uv` (Python 3.12).
   `exchange_rates.ExchangeRates.get_ex_rate(base, quote)`, which fetches
   rates once (base DKK) from ExchangeRate-API with `requests.get`.
 - Errors meant for the user are `exchange_rates.ExchangeRateError` and
-  `assets.MissingWeightsError`; example scripts turn them into `sys.exit`.
+  `assets.MissingWeightsError`; the scripts turn them into `sys.exit`.
 - **Time series** (`utils.py`): `MonthlySequence` / `YearlySequence` /
   `TotalValues` subclass `_PointSequence` and implement `_calc_values`;
   `amortization.AmortizedLoan` and the `home_financing` classes build on them.
