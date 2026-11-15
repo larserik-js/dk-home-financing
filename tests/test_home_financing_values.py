@@ -93,6 +93,41 @@ def test_no_returns_and_no_taxes_at_zero_return_rate():
     np.testing.assert_allclose(net_values.values, np.cumsum(funds))
 
 
+_INVESTMENT_TAX_BUG = (
+    "_NetFinancialValues taxes the sum of 12 monthly cumulative gains "
+    "instead of the year's gain, and does not accumulate past taxes"
+)
+
+
+def _one_time_investment(n_years: int) -> home_financing._NetFinancialValues:
+    # 1M invested in month 0 at 7 %, nothing after.
+    funds = np.zeros(12 * n_years + 1)
+    funds[0] = 1e6
+    return home_financing._NetFinancialValues(
+        n_years, 0.07, _monthly_funds(funds)
+    )
+
+
+@pytest.mark.xfail(strict=True, reason=_INVESTMENT_TAX_BUG)
+def test_net_values_never_fall_below_contributions():
+    net_values = _one_time_investment(n_years=5)
+    assert np.all(net_values.values[1:] > 1e6)
+
+
+@pytest.mark.xfail(strict=True, reason=_INVESTMENT_TAX_BUG)
+def test_first_year_tax_is_bracket_tax_on_the_years_gain():
+    net_values = _one_time_investment(n_years=2)
+    gain = 1e6 * (np.exp(0.07) - 1)
+    expected_tax = tax.calc_bracket_taxes(
+        cutoff=tax.EQUITY_TAX_CUTOFF,
+        low_rate=tax.EQUITY_TAX_RATE_LOW,
+        high_rate=tax.EQUITY_TAX_RATE_HIGH,
+        taxable_values=np.array([gain]),
+    )[0]
+    gross_value = 1e6 + gain
+    assert gross_value - net_values.values[12] == pytest.approx(expected_tax)
+
+
 # --- Total values -----------------------------------------------------------
 
 
