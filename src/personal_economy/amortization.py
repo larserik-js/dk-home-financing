@@ -2,7 +2,7 @@ from functools import cached_property
 
 import numpy as np
 
-from .utils import MonthlySequence
+from .sequences import MonthlySequence
 
 
 class AmortizedLoan(MonthlySequence):

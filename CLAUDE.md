@@ -37,7 +37,7 @@ Dependencies are managed with `uv` (Python 3.12).
   rates once (base DKK) from ExchangeRate-API with `requests.get`.
 - Errors meant for the user are `exchange_rates.ExchangeRateError` and
   `assets.MissingWeightsError`; the scripts turn them into `sys.exit`.
-- **Time series** (`utils.py`): `MonthlySequence` / `YearlySequence` /
+- **Time series** (`sequences.py`): `MonthlySequence` / `YearlySequence` /
   `TotalValues` subclass `_PointSequence` and implement `_calc_values`;
   `amortization.AmortizedLoan` and the `home_financing` classes build on them.
   `home_financing` models Danish realkredit loans and taxes (Danish terms in
