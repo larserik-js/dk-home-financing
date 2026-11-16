@@ -3,8 +3,8 @@ from dataclasses import fields
 import numpy as np
 import pytest
 
-from personal_economy import home_financing
-from personal_economy.home_financing import Config, calc_results
+from dk_home_financing import home_financing
+from dk_home_financing.home_financing import Config, calc_results
 
 # Defaults: home price 10M, loan 5M, so the loan-to-value ratio is 0.5.
 

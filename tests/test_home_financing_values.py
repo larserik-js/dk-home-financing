@@ -3,8 +3,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from personal_economy import home_financing, tax
-from personal_economy.home_financing import Config, calc_results
+from dk_home_financing import home_financing, tax
+from dk_home_financing.home_financing import Config, calc_results
 
 
 def _yearly_home_tax(home_value: float) -> float:

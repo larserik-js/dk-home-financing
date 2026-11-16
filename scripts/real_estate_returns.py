@@ -35,7 +35,7 @@ class _Cache:
 
     @cached_property
     def cache_dir(self):
-        cache_dir = pathlib.Path(user_cache_dir("personal_economy"))
+        cache_dir = pathlib.Path(user_cache_dir("dk_home_financing"))
         cache_dir.mkdir(exist_ok=True)
         return cache_dir
 

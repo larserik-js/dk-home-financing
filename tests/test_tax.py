@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from personal_economy import tax
+from dk_home_financing import tax
 
 CUTOFF = 100.0
 LOW_RATE = 0.2

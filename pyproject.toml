@@ -1,7 +1,7 @@
 [project]
-name = "personal-economy"
+name = "dk-home-financing"
 version = "0.1.0"
-description = "Library and tools for personal economy and finance."
+description = "Danish home financing (realkredit) calculations and tools."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

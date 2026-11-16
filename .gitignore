@@ -2,6 +2,6 @@ __pycache__/
 .DS_store
 .env
 .vscode/
-src/personal_economy.egg-info
+src/dk_home_financing.egg-info
 
 outputs/

@@ -1,7 +1,7 @@
 import argparse
 
-from personal_economy import home_financing
-from personal_economy.home_financing import Config as Cfg
+from dk_home_financing import home_financing
+from dk_home_financing.home_financing import Config as Cfg
 
 
 def _params_from_cli() -> Cfg:

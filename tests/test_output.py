@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from personal_economy.output import OutputManager
+from dk_home_financing.output import OutputManager
 
 
 def test_file_path_is_under_output_type_dir(tmp_path: Path):

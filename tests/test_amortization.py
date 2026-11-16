@@ -1,6 +1,6 @@
 import numpy as np
 
-from personal_economy.amortization import AmortizedLoan
+from dk_home_financing.amortization import AmortizedLoan
 
 
 def test_total_values_add_to_principal_and_interest():

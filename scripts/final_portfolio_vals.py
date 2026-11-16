@@ -7,8 +7,8 @@ from matplotlib import ticker
 import numpy as np
 import pandas as pd
 
-from personal_economy import home_financing
-from personal_economy.output import OutputManager
+from dk_home_financing import home_financing
+from dk_home_financing.output import OutputManager
 
 
 _TITLE_SIZE = 8
