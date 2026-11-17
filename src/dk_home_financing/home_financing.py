@@ -12,7 +12,7 @@ from .sequences import (
     YearlySequence,
     TotalValues,
     FloatArray,
-    _PointSequence,
+    PointSequence,
 )
 from . import tax
 
@@ -338,7 +338,7 @@ class _Artist:
     label: str
     color: str
 
-    def __init__(self, point_seq: _PointSequence) -> None:
+    def __init__(self, point_seq: PointSequence) -> None:
         self.point_seq = point_seq
         self.marker = self._get_marker()
 
@@ -357,28 +357,28 @@ class _Artist:
 
 
 class _HomeValuesArtist(_Artist):
-    def __init__(self, point_seq: _PointSequence) -> None:
+    def __init__(self, point_seq: PointSequence) -> None:
         super().__init__(point_seq)
         self.label = "Home value"
         self.color = "blue"
 
 
 class _NetFinancialValuesArtist(_Artist):
-    def __init__(self, point_seq: _PointSequence) -> None:
+    def __init__(self, point_seq: PointSequence) -> None:
         super().__init__(point_seq)
         self.label = "Net investment value"
         self.color = "red"
 
 
 class _TotalValuesArtist(_Artist):
-    def __init__(self, point_seq: _PointSequence) -> None:
+    def __init__(self, point_seq: PointSequence) -> None:
         super().__init__(point_seq)
         self.label = "Total value"
         self.color = "k"
 
 
 class _LoanValuesArtist(_Artist):
-    def __init__(self, point_seq: _PointSequence) -> None:
+    def __init__(self, point_seq: PointSequence) -> None:
         super().__init__(point_seq)
         self.label = "Loan value"
         self.color = "orange"

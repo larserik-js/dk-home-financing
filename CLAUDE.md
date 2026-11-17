@@ -21,7 +21,7 @@ Dependencies are managed with `uv` (Python 3.12).
   scripts. Generated files go to `outputs/` (gitignored) via
   `output.OutputManager`.
 - **Time series** (`sequences.py`): `MonthlySequence` / `YearlySequence` /
-  `TotalValues` subclass `_PointSequence` and implement `_calc_values`;
+  `TotalValues` subclass `PointSequence` and implement `_calc_values`;
   `amortization.AmortizedLoan` and the `home_financing` classes build on them.
 - `home_financing` models Danish realkredit loans and taxes (Danish terms in
   names are intentional); `tax` holds the bracket tax functions and rates.

@@ -7,7 +7,7 @@ from numpy.typing import NDArray
 FloatArray = NDArray[np.float64]
 
 
-class _PointSequence(ABC):
+class PointSequence(ABC):
     _ts: FloatArray
     _values: FloatArray
 
@@ -44,23 +44,23 @@ class _PointSequence(ABC):
         return self._values
 
 
-class ContinuousSequence(_PointSequence):
+class ContinuousSequence(PointSequence):
     def __init__(self, n_years: int) -> None:
         self._ts = np.linspace(0.0, n_years, 1000)
 
 
-class MonthlySequence(_PointSequence):
+class MonthlySequence(PointSequence):
     def __init__(self, n_years: int) -> None:
         self._ts = np.linspace(0.0, n_years, 12 * n_years + 1)
 
 
-class YearlySequence(_PointSequence):
+class YearlySequence(PointSequence):
     def __init__(self, n_years: int) -> None:
         self._ts = np.linspace(0.0, n_years, n_years + 1)
 
 
-class TotalValues(_PointSequence):
-    def __init__(self, point_sequences: Sequence[_PointSequence]) -> None:
+class TotalValues(PointSequence):
+    def __init__(self, point_sequences: Sequence[PointSequence]) -> None:
         self._point_sequences = point_sequences
         self._ts = self._calc_ts()
         self._values = self._calc_values()
@@ -79,7 +79,7 @@ class TotalValues(_PointSequence):
         interpolated_values[neg_inds] = 0
         return interpolated_values
 
-    def _calc_interpolated_values(self, points: _PointSequence) -> FloatArray:
+    def _calc_interpolated_values(self, points: PointSequence) -> FloatArray:
         inds = np.searchsorted(points.ts, self._ts, side="right") - 1
         interpolated_values = points.values[inds]
         interpolated_values = self._set_neg_idx_vals_to_zero(
