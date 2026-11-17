@@ -4,11 +4,14 @@ import pathlib
 
 import matplotlib.pyplot as plt
 from matplotlib import ticker
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 import numpy as np
 import pandas as pd
 
 from dk_home_financing import home_financing
 from dk_home_financing.output import OutputManager
+from dk_home_financing.sequences import FloatArray
 
 
 _TITLE_SIZE = 8
@@ -16,12 +19,12 @@ _LEGEND_TITLE_SIZE = 6
 
 
 def _make_configs(
-    home_prices,
-    init_cash,
-    loan_amounts,
-    loan_interest_rates,
-    home_appreciation_rates,
-):
+    home_prices: FloatArray,
+    init_cash: float,
+    loan_amounts: FloatArray,
+    loan_interest_rates: FloatArray,
+    home_appreciation_rates: FloatArray,
+) -> list[home_financing.Config]:
     configs = [
         home_financing.Config(
             home_price=hp,
@@ -40,7 +43,7 @@ def _make_configs(
     return configs
 
 
-def _get_final_val(cfg):
+def _get_final_val(cfg: home_financing.Config) -> float:
     results = home_financing.calc_results(cfg)
     if results is not None:
         final_val = results.total_values.values[-1]
@@ -49,7 +52,7 @@ def _get_final_val(cfg):
     return final_val
 
 
-def _worker(cfg: home_financing.Config):
+def _worker(cfg: home_financing.Config) -> dict[str, float]:
     final_val = _get_final_val(cfg)
     table_row = {
         "home_price": cfg.home_price,
@@ -62,7 +65,9 @@ def _worker(cfg: home_financing.Config):
     return table_row
 
 
-def _get_df(configs: list, cache_path: pathlib.Path) -> pd.DataFrame:
+def _get_df(
+    configs: list[home_financing.Config], cache_path: pathlib.Path
+) -> pd.DataFrame:
     if cache_path.exists():
         df = pd.read_parquet(cache_path)
     else:
@@ -73,7 +78,12 @@ def _get_df(configs: list, cache_path: pathlib.Path) -> pd.DataFrame:
     return df
 
 
-def _plot_by_loan_amounts(ax, df, target_hr=0.06, target_lr=0.04):
+def _plot_by_loan_amounts(
+    ax: Axes,
+    df: pd.DataFrame,
+    target_hr: float = 0.06,
+    target_lr: float = 0.04,
+) -> None:
     subset = df[
         np.isclose(df["home_appreciation_rate"], target_hr)
         & np.isclose(df["loan_interest_rate"], target_lr)
@@ -112,7 +122,12 @@ def _plot_by_loan_amounts(ax, df, target_hr=0.06, target_lr=0.04):
     )
 
 
-def _plot_by_home_prices(ax, df, target_l=5e6, target_lr=0.04):
+def _plot_by_home_prices(
+    ax: Axes,
+    df: pd.DataFrame,
+    target_l: float = 5e6,
+    target_lr: float = 0.04,
+) -> None:
     subset = df[
         np.isclose(df["loan_amount"], target_l)
         & np.isclose(df["loan_interest_rate"], target_lr)
@@ -153,7 +168,7 @@ def _plot_by_home_prices(ax, df, target_l=5e6, target_lr=0.04):
     )
 
 
-def _plot(df):
+def _plot(df: pd.DataFrame) -> Figure:
     fig, axs = plt.subplots(1, 2, figsize=(8, 4))
 
     _plot_by_loan_amounts(axs[0], df)
@@ -164,10 +179,10 @@ def _plot(df):
     return fig
 
 
-def _main():
+def _main() -> None:
     output = OutputManager(base_dir="outputs")
 
-    home_prices = np.arange(5e6, 13e6, 1e6)
+    home_prices = np.arange(5e6, 13e6, 1e6, dtype=float)
     init_cash = 6.7e6
     loan_amounts = np.arange(1.5e6, 6.0e6, 5e4, dtype=float)
     loan_interest_rates = np.arange(0.02, 0.07, 0.01, dtype=float)

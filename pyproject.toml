@@ -42,6 +42,8 @@ module = [
     "dk_home_financing.home_financing",
     "dk_home_financing.sequences",
     "dk_home_financing.tax",
+    "final_portfolio_vals",
+    "plot_home_financing",
 ]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
