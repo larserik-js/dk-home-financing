@@ -1,5 +1,3 @@
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
 
@@ -17,11 +15,6 @@ def _yearly_home_tax(home_value: float) -> float:
     ) + tax.EJENDOMSVAERDISKAT_HIGH * max(taxable_property - 9_200_000, 0.0)
     land_tax = tax.GRUNDSKYLD * taxable_land
     return property_tax + land_tax
-
-
-def _monthly_funds(values: np.ndarray) -> SimpleNamespace:
-    # _NetFinancialValues only reads .values from its monthly funds.
-    return SimpleNamespace(values=values)
 
 
 # --- Home values ------------------------------------------------------------
@@ -87,9 +80,7 @@ def test_home_taxes_reduce_monthly_funds():
 
 def test_no_returns_and_no_taxes_at_zero_return_rate():
     funds = np.full(12 * 2 + 1, 1000.0)
-    net_values = home_financing._NetFinancialValues(
-        2, 0.0, _monthly_funds(funds)
-    )
+    net_values = home_financing._NetFinancialValues(2, 0.0, funds)
     np.testing.assert_allclose(net_values.values, np.cumsum(funds))
 
 
@@ -97,9 +88,7 @@ def _one_time_investment(n_years: int) -> home_financing._NetFinancialValues:
     # 1M invested in month 0 at 7 %, nothing after.
     funds = np.zeros(12 * n_years + 1)
     funds[0] = 1e6
-    return home_financing._NetFinancialValues(
-        n_years, 0.07, _monthly_funds(funds)
-    )
+    return home_financing._NetFinancialValues(n_years, 0.07, funds)
 
 
 def test_net_values_never_fall_below_contributions():

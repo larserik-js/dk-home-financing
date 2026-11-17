@@ -176,13 +176,15 @@ def _calc_cash_after_loan(
 
 
 class _HomeValues(YearlySequence):
-    def __init__(self, n_years, home_price, home_appreciation_rate):
+    def __init__(
+        self, n_years: int, home_price: float, home_appreciation_rate: float
+    ) -> None:
         super().__init__(n_years)
         self._home_price = home_price
         self._home_appreciation_rate = home_appreciation_rate
         self._values = self._calc_values()
 
-    def _calc_values(self):
+    def _calc_values(self) -> FloatArray:
         home_values = self._home_price * np.exp(
             self._home_appreciation_rate * self._ts
         )
@@ -190,7 +192,7 @@ class _HomeValues(YearlySequence):
 
 
 class _HomeTaxes(MonthlySequence):
-    def __init__(self, n_years, home_values):
+    def __init__(self, n_years: int, home_values: _HomeValues) -> None:
         super().__init__(n_years)
         self._home_vals = home_values.values
         self._public_assessment_vals = self._get_public_assessment_vals()
@@ -200,27 +202,27 @@ class _HomeTaxes(MonthlySequence):
         self._taxable_land_vals = self._calc_taxable_ground_vals()
         self._values = self._calc_values()
 
-    def _get_public_assessment_vals(self):
+    def _get_public_assessment_vals(self) -> FloatArray:
         # Crude estimate
         public_assessment_vals = 0.8 * self._home_vals
         return public_assessment_vals
 
-    def _get_land_vals(self):
+    def _get_land_vals(self) -> FloatArray:
         # Crude estimate
         land_vals = 0.6 * self._public_assessment_vals
         return land_vals
 
-    def _calc_taxable_property_vals(self):
+    def _calc_taxable_property_vals(self) -> FloatArray:
         taxable_property_vals = (
             self._carefulness_rate * self._public_assessment_vals
         )
         return taxable_property_vals
 
-    def _calc_taxable_ground_vals(self):
+    def _calc_taxable_ground_vals(self) -> FloatArray:
         taxable_ground_vals = self._carefulness_rate * self._land_vals
         return taxable_ground_vals
 
-    def _calc_values(self):
+    def _calc_values(self) -> FloatArray:
         property_value_taxes = tax.calc_bracket_taxes(
             cutoff=9_200_000,
             low_rate=tax.EJENDOMSVAERDISKAT_LOW,
@@ -236,13 +238,13 @@ class _HomeTaxes(MonthlySequence):
 class _MonthlyFunds(MonthlySequence):
     def __init__(
         self,
-        loan_duration,
-        init_net_income,
-        init_disposable_income,
-        payment_schedule,
-        cash_after_loan,
-        home_taxes,
-    ):
+        loan_duration: int,
+        init_net_income: float,
+        init_disposable_income: float,
+        payment_schedule: dict[str, FloatArray],
+        cash_after_loan: float,
+        home_taxes: _HomeTaxes,
+    ) -> None:
         super().__init__(loan_duration)
         self._loan_duration = loan_duration
         self._init_net_income = init_net_income
@@ -256,18 +258,18 @@ class _MonthlyFunds(MonthlySequence):
         self._taxes = home_taxes.values
         self._values = self._calc_values()
 
-    def _calc_debt_service_capacity_vals(self):
+    def _calc_debt_service_capacity_vals(self) -> FloatArray:
         init_val = self._init_net_income - self._init_disposable_income
         # Assumes linear increase
         debt_service_capacity_vals = init_val + (init_val / 10) * self._ts
         return debt_service_capacity_vals
 
-    def _calc_interest_deduction_vals(self):
+    def _calc_interest_deduction_vals(self) -> FloatArray:
         interest_vals = self._payment_schedule["interest_values"]
         deduction_vals = tax.CAPITAL_TAX_RATE_NEG * interest_vals
         return deduction_vals
 
-    def _calc_values(self):
+    def _calc_values(self) -> FloatArray:
         residual_income_vals = (
             self._debt_service_capacity_vals
             + self._interest_deduction_vals
@@ -279,16 +281,21 @@ class _MonthlyFunds(MonthlySequence):
 
 
 class _NetFinancialValues(MonthlySequence):
-    def __init__(self, n_years, financial_return_rate, monthly_funds):
+    def __init__(
+        self,
+        n_years: int,
+        financial_return_rate: float,
+        monthly_funds: FloatArray,
+    ) -> None:
         super().__init__(n_years)
         self._financial_return_rate = financial_return_rate
-        self._monthly_funds = monthly_funds.values
+        self._monthly_funds = monthly_funds
         self._gross_returns = self._calc_gross_returns()
         self._taxes = self._calc_taxes()
         self._net_returns = self._calc_net_returns()
         self._values = self._calc_values()
 
-    def _calc_gross_returns(self):
+    def _calc_gross_returns(self) -> FloatArray:
         gross_returns = np.zeros_like(self._monthly_funds)
 
         for i in range(len(self._monthly_funds) - 1):
@@ -304,7 +311,7 @@ class _NetFinancialValues(MonthlySequence):
             gross_returns[i:] += returns
         return gross_returns
 
-    def _calc_taxes(self):
+    def _calc_taxes(self) -> FloatArray:
         yearly_gains = np.diff(self._gross_returns[::12], prepend=0.0)
         yearly_taxes = tax.calc_bracket_taxes(
             cutoff=tax.EQUITY_TAX_CUTOFF,
@@ -315,11 +322,11 @@ class _NetFinancialValues(MonthlySequence):
         monthly_taxes = self._yearly_to_monthly(yearly_taxes)
         return monthly_taxes
 
-    def _calc_net_returns(self):
+    def _calc_net_returns(self) -> FloatArray:
         net_returns = self._gross_returns - np.cumsum(self._taxes)
         return net_returns
 
-    def _calc_values(self):
+    def _calc_values(self) -> FloatArray:
         accumulated_monthly_funds = np.cumsum(self._monthly_funds)
         values = accumulated_monthly_funds + self._net_returns
         return values
@@ -466,7 +473,7 @@ def calc_results(cfg: Config) -> _Results | None:
         return None
 
     net_investment_values = _NetFinancialValues(
-        cfg.loan_duration, cfg.financial_return_rate, monthly_funds
+        cfg.loan_duration, cfg.financial_return_rate, monthly_funds.values
     )
 
     point_sequences = [home_values, net_investment_values, amortized_loan]
