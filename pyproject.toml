@@ -35,17 +35,19 @@ dev = [
 
 [tool.mypy]
 files = ["src", "scripts", "tests"]
-
-[[tool.mypy.overrides]]
-module = [
-    "dk_home_financing.amortization",
-    "dk_home_financing.home_financing",
-    "dk_home_financing.sequences",
-    "dk_home_financing.tax",
-    "final_portfolio_vals",
-    "monthly_payments",
-    "plot_home_financing",
-    "real_estate_returns",
-]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+# Test functions are not annotated; their bodies are still checked.
+module = [
+    "test_amortization",
+    "test_home_financing_loan",
+    "test_home_financing_plot",
+    "test_home_financing_values",
+    "test_output",
+    "test_tax",
+]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
