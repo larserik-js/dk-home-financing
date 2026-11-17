@@ -14,6 +14,8 @@ from numpy.typing import NDArray
 import pandas as pd
 from platformdirs import user_cache_dir
 
+from dk_home_financing.output import OutputManager
+
 
 class _FetchError(Exception):
     """Raised when fetching data from Boliga fails."""
@@ -337,12 +339,12 @@ def _get_return_data(dfs: list[pd.DataFrame]) -> list[_ReturnEntry]:
     return return_data
 
 
-def _save_table(return_data: list[_ReturnEntry]) -> None:
+def _save_table(
+    return_data: list[_ReturnEntry], output_path: pathlib.Path
+) -> None:
     keys = return_data[0].keys()
 
-    output_dir = pathlib.Path("outputs")
-    output_dir.mkdir(exist_ok=True)
-    with open(output_dir / "real_estate_returns.csv", "w", newline="") as f:
+    with open(output_path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=keys)
         writer.writeheader()
         writer.writerows(return_data)
@@ -356,7 +358,8 @@ def main() -> None:
     dfs = _run_with_threads(area_codes, property_type_inds, cache)
 
     return_data = _get_return_data(dfs)
-    _save_table(return_data)
+    output = OutputManager(base_dir="outputs")
+    _save_table(return_data, output.file_path("real_estate_returns.csv"))
 
 
 if __name__ == "__main__":
