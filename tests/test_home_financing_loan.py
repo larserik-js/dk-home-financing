@@ -78,6 +78,22 @@ def test_eff_interest_rate_adds_weighted_bidrag(loan_amount, expected_bidrag):
     )
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="bidrag divides by a loan-to-value ratio of 0",
+)
+def test_buying_without_a_loan_has_no_bidrag_and_finite_values():
+    # Enough cash to pay the full price and the fees of a zero loan.
+    cfg = Config(loan_amount=0.0, init_cash=1.2e7)
+    results = calc_results(cfg)
+    assert results is not None
+    assert results.realkredit_loan.eff_interest_rate == pytest.approx(
+        cfg.loan_interest_rate
+    )
+    assert np.all(np.isfinite(results.total_values.values))
+
+
 # --- Amortized loan ---------------------------------------------------------
 
 
