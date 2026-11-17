@@ -181,10 +181,10 @@ def _main():
         home_appreciation_rates,
     )
 
-    cache_path = output.cache_path("final_portfolio_vals.pkl")
+    cache_path = output.cache_path("final_portfolio_vals.parquet")
     df = _get_df(configs, cache_path)
 
-    df.to_csv(output.cache_path("dataframe.csv"))
+    df.to_csv(output.file_path("final_portfolio_vals.csv"))
 
     fig = _plot(df)
 
