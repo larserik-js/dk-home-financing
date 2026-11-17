@@ -19,7 +19,7 @@ DEFAULT_FEES = (
 
 
 @pytest.fixture
-def results() -> home_financing._Results:
+def results() -> home_financing.Results:
     results = calc_results(Config())
     assert results is not None
     return results

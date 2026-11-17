@@ -21,7 +21,7 @@ def _params_from_cli() -> Cfg:
     return Cfg(**vars(args))
 
 
-def _print_info(cfg: Cfg, results: home_financing._Results) -> None:
+def _print_info(cfg: Cfg, results: home_financing.Results) -> None:
     print(f"- Initial cash = {cfg.init_cash:.2f} DKK.")
     print(f"- Home price = {cfg.home_price:.2f} DKK.")
 

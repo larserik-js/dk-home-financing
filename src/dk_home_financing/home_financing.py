@@ -421,7 +421,7 @@ def _plot_and_format(ax: Axes, artists: list[_Artist]) -> None:
     plt.tight_layout()
 
 
-def plot(results: "_Results") -> Figure:
+def plot(results: "Results") -> Figure:
     fig, ax = plt.subplots(1, figsize=(8, 6))
 
     artists = [
@@ -437,7 +437,7 @@ def plot(results: "_Results") -> Figure:
 
 
 @dataclass
-class _Results:
+class Results:
     home_values: _HomeValues
     realkredit_loan: _RealkreditLoan
     amortized_loan: AmortizedLoan
@@ -446,7 +446,7 @@ class _Results:
     total_values: TotalValues
 
 
-def calc_results(cfg: Config) -> _Results | None:
+def calc_results(cfg: Config) -> Results | None:
     realkredit_loan = _RealkreditLoan(
         cfg.loan_amount, cfg.home_price, cfg.loan_interest_rate
     )
@@ -484,7 +484,7 @@ def calc_results(cfg: Config) -> _Results | None:
     point_sequences = [home_values, net_investment_values, amortized_loan]
     total_values = TotalValues(point_sequences)
 
-    results = _Results(
+    results = Results(
         home_values=home_values,
         realkredit_loan=realkredit_loan,
         amortized_loan=amortized_loan,
