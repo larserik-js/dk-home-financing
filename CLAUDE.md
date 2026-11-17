@@ -31,12 +31,6 @@ Dependencies are managed with `uv` (Python 3.12).
 ## Working preferences
 
 - Write one test module at a time, then stop for review.
-- Bug fixes: first commit a test that shows the bug, marked
-  `@pytest.mark.xfail(strict=True)`; then commit the fix, which removes
-  the marker.
-- New code: commit it together with its tests.
-- Refactors: keep them separate from fixes; test changes they require go
-  in the same commit.
 - When asked to "suggest", "propose" or "show", describe the change without
   editing files.
 
