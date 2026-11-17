@@ -10,6 +10,7 @@ from .sequences import (
     MonthlySequence,
     YearlySequence,
     TotalValues,
+    FloatArray,
 )
 from . import tax
 
@@ -47,7 +48,7 @@ class Config:
 
 
 class _RealkreditLoanFees:
-    def __init__(self, nominal_loan_amount):
+    def __init__(self, nominal_loan_amount: float) -> None:
         self._nominal_loan_amount = nominal_loan_amount
         self._tinglysningsafgift = self._calc_tinglysningsafgift()
         self._ekspeditionsgebyr = 9000
@@ -56,21 +57,21 @@ class _RealkreditLoanFees:
         self._lawyer_fees = 8000
         self._tot_fees = self._calc_tot_fees()
 
-    def _calc_tinglysningsafgift(self):
+    def _calc_tinglysningsafgift(self) -> float:
         fixed_fee = 1825  # Year 2023
         tinglysningsafgift = fixed_fee + 0.0145 * self._nominal_loan_amount
         reduced_tinglysningsafgift = 0.25 * tinglysningsafgift
         return reduced_tinglysningsafgift
 
-    def _calc_kurtage(self):
+    def _calc_kurtage(self) -> float:
         kurtage = 0.0015 * self._nominal_loan_amount
         return kurtage
 
-    def _calc_kurssikring(self):
+    def _calc_kurssikring(self) -> float:
         kurssikring = 0.005 * self._nominal_loan_amount
         return kurssikring
 
-    def _calc_tot_fees(self):
+    def _calc_tot_fees(self) -> float:
         if not np.isclose(self._nominal_loan_amount, 0.0):
             tot_fees = (
                 self._tinglysningsafgift
@@ -84,12 +85,17 @@ class _RealkreditLoanFees:
         return tot_fees
 
     @property
-    def tot_fees(self):
+    def tot_fees(self) -> float:
         return self._tot_fees
 
 
 class _RealkreditLoan:
-    def __init__(self, loan_amount, home_price, nominal_interest_rate):
+    def __init__(
+        self,
+        loan_amount: float,
+        home_price: float,
+        nominal_interest_rate: float,
+    ) -> None:
         self._nominal_loan_amount = loan_amount
         self._loan_to_value_ratio = loan_amount / home_price
         self._down_payment = home_price - self._nominal_loan_amount
@@ -102,7 +108,7 @@ class _RealkreditLoan:
         self._nominal_interest_rate = nominal_interest_rate
         self._eff_interest_rate = self._calc_eff_interest_rate()
 
-    def _calc_bracket_weights(self):
+    def _calc_bracket_weights(self) -> FloatArray:
         brackets = np.array([0.4, 0.6, 0.8])
         diffs = np.diff(brackets, prepend=0.0)
         residuals = np.maximum(
@@ -114,53 +120,55 @@ class _RealkreditLoan:
         weights = values / self._loan_to_value_ratio
         return weights
 
-    def _calc_bidrag(self):
+    def _calc_bidrag(self) -> float:
         rates = np.array([0.0033, 0.008, 0.01])
         weights = self._calc_bracket_weights()
         bidrag = np.sum(weights * rates)
         return bidrag
 
-    def _calc_eff_interest_rate(self):
+    def _calc_eff_interest_rate(self) -> float:
         eff_interest_rate = self._nominal_interest_rate + self._bidrag
         return eff_interest_rate
 
-    def _calc_kurstab(self):
+    def _calc_kurstab(self) -> float:
         kurstab = 0.02 * self._nominal_loan_amount
         return kurstab
 
-    def _calc_kursskaering(self):
+    def _calc_kursskaering(self) -> float:
         kursskaering = 0.0025 * self._nominal_loan_amount
         return kursskaering
 
-    def _calc_expenses(self):
+    def _calc_expenses(self) -> float:
         expenses = self._kurstab + self._kursskaering
         return expenses
 
-    def _calc_init_principal(self):
+    def _calc_init_principal(self) -> float:
         return self._nominal_loan_amount + self._expenses
 
     @property
-    def loan_to_value_ratio(self):
+    def loan_to_value_ratio(self) -> float:
         return self._loan_to_value_ratio
 
     @property
-    def down_payment(self):
+    def down_payment(self) -> float:
         return self._down_payment
 
     @property
-    def init_principal(self):
+    def init_principal(self) -> float:
         return self._init_principal
 
     @property
-    def fees(self):
+    def fees(self) -> float:
         return self._fees
 
     @property
-    def eff_interest_rate(self):
+    def eff_interest_rate(self) -> float:
         return self._eff_interest_rate
 
 
-def _calc_cash_after_loan(init_cash, realkredit_loan):
+def _calc_cash_after_loan(
+    init_cash: float, realkredit_loan: _RealkreditLoan
+) -> float:
     cash_after_loan = (
         init_cash - realkredit_loan.down_payment - realkredit_loan.fees
     )
