@@ -112,6 +112,8 @@ class _RealkreditLoan:
 
     def _calc_bracket_weights(self) -> FloatArray:
         brackets = np.array([0.4, 0.6, 0.8])
+        if np.isclose(self._loan_to_value_ratio, 0.0):
+            return np.zeros_like(brackets)
         diffs = np.diff(brackets, prepend=0.0)
         residuals = np.maximum(
             self._loan_to_value_ratio
