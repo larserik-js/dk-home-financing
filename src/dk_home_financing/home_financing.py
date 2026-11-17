@@ -464,15 +464,13 @@ def calc_results(cfg: Config) -> _Results | None:
     point_sequences = [home_values, net_investment_values, amortized_loan]
     total_values = TotalValues(point_sequences)
 
-    output = {
-        "home_values": home_values,
-        "realkredit_loan": realkredit_loan,
-        "amortized_loan": amortized_loan,
-        "monthly_funds": monthly_funds,
-        "net_investment_values": net_investment_values,
-        "total_values": total_values,
-    }
-
-    results = _Results(**output)
+    results = _Results(
+        home_values=home_values,
+        realkredit_loan=realkredit_loan,
+        amortized_loan=amortized_loan,
+        monthly_funds=monthly_funds,
+        net_investment_values=net_investment_values,
+        total_values=total_values,
+    )
 
     return results
