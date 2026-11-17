@@ -1,5 +1,7 @@
 import numpy as np
 
+from .sequences import FloatArray
+
 
 _BUNDSKAT = 0.1201
 _KOMMUNESKAT = 0.235  # For Copenhagen (2025)
@@ -17,7 +19,12 @@ EJENDOMSVAERDISKAT_LOW = 0.0051  # Up to 9.200.000 DKK
 EJENDOMSVAERDISKAT_HIGH = 0.014  # Above 9.200.000 DKK
 
 
-def calc_bracket_taxes(cutoff, low_rate, high_rate, taxable_values):
+def calc_bracket_taxes(
+    cutoff: float,
+    low_rate: float,
+    high_rate: float,
+    taxable_values: FloatArray,
+) -> FloatArray:
     low_bracket_values = np.minimum(taxable_values, cutoff)
     high_bracket_values = np.maximum(taxable_values - cutoff, 0.0)
     low_taxes = low_rate * low_bracket_values

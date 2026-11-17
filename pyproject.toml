@@ -40,6 +40,7 @@ files = ["src", "scripts", "tests"]
 module = [
     "dk_home_financing.amortization",
     "dk_home_financing.sequences",
+    "dk_home_financing.tax",
 ]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
