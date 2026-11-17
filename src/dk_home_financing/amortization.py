@@ -13,6 +13,14 @@ class PaymentSchedule(TypedDict):
     total_values: FloatArray
 
 
+def annuity_payment[T: (float, FloatArray)](
+    principal: T, monthly_rate: float, n_months: int
+) -> T:
+    """Fixed monthly payment that repays principal over n_months."""
+    growth = (1 + monthly_rate) ** n_months
+    return principal * (monthly_rate * growth / (growth - 1))
+
+
 class AmortizedLoan(MonthlySequence):
     def __init__(
         self,
@@ -40,17 +48,11 @@ class AmortizedLoan(MonthlySequence):
         n_months_after_io_period = (
             self._total_months - self._n_interest_only_months
         )
-        monthly_payment = self._init_principal * (
-            (
-                self.monthly_interest_rate
-                * (1 + self.monthly_interest_rate) ** n_months_after_io_period
-            )
-            / (
-                (1 + self.monthly_interest_rate) ** n_months_after_io_period
-                - 1
-            )
+        return annuity_payment(
+            self._init_principal,
+            self.monthly_interest_rate,
+            n_months_after_io_period,
         )
-        return monthly_payment
 
     @cached_property
     def payment_schedule(self) -> PaymentSchedule:

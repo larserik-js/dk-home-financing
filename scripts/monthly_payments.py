@@ -4,6 +4,7 @@ import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 import numpy as np
 
+from dk_home_financing.amortization import annuity_payment
 from dk_home_financing.output import OutputManager
 from dk_home_financing.typing_aliases import FloatArray
 
@@ -36,11 +37,9 @@ class _Results:
         return self._n_years * 12
 
     def _calc_monthly_payment(self, monthly_rate: float) -> FloatArray:
-        monthly_payment = self.loan_amounts * (
-            (monthly_rate * (1 + monthly_rate) ** self._total_months)
-            / ((1 + monthly_rate) ** self._total_months - 1)
+        return annuity_payment(
+            self.loan_amounts, monthly_rate, self._total_months
         )
-        return monthly_payment
 
     @cached_property
     def monthly_payments_by_interest_rate(self) -> dict[str, FloatArray]:
