@@ -41,13 +41,6 @@ check_untyped_defs = true
 
 [[tool.mypy.overrides]]
 # Test functions are not annotated; their bodies are still checked.
-module = [
-    "test_amortization",
-    "test_home_financing_loan",
-    "test_home_financing_plot",
-    "test_home_financing_values",
-    "test_output",
-    "test_tax",
-]
+module = ["tests.*"]
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
