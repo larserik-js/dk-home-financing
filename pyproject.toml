@@ -39,6 +39,7 @@ files = ["src", "scripts", "tests"]
 [[tool.mypy.overrides]]
 module = [
     "dk_home_financing.amortization",
+    "dk_home_financing.home_financing",
     "dk_home_financing.sequences",
     "dk_home_financing.tax",
 ]

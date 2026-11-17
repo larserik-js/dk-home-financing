@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 import numpy as np
 
@@ -11,6 +12,7 @@ from .sequences import (
     YearlySequence,
     TotalValues,
     FloatArray,
+    _PointSequence,
 )
 from . import tax
 
@@ -333,11 +335,14 @@ class _NetFinancialValues(MonthlySequence):
 
 
 class _Artist:
-    def __init__(self, point_seq):
+    label: str
+    color: str
+
+    def __init__(self, point_seq: _PointSequence) -> None:
         self.point_seq = point_seq
         self.marker = self._get_marker()
 
-    def _get_marker(self):
+    def _get_marker(self) -> str | None:
         if isinstance(self.point_seq, ContinuousSequence):
             marker = None
         elif isinstance(self.point_seq, MonthlySequence):
@@ -352,34 +357,34 @@ class _Artist:
 
 
 class _HomeValuesArtist(_Artist):
-    def __init__(self, point_seq):
+    def __init__(self, point_seq: _PointSequence) -> None:
         super().__init__(point_seq)
         self.label = "Home value"
         self.color = "blue"
 
 
 class _NetFinancialValuesArtist(_Artist):
-    def __init__(self, point_seq):
+    def __init__(self, point_seq: _PointSequence) -> None:
         super().__init__(point_seq)
         self.label = "Net investment value"
         self.color = "red"
 
 
 class _TotalValuesArtist(_Artist):
-    def __init__(self, point_seq):
+    def __init__(self, point_seq: _PointSequence) -> None:
         super().__init__(point_seq)
         self.label = "Total value"
         self.color = "k"
 
 
 class _LoanValuesArtist(_Artist):
-    def __init__(self, point_seq):
+    def __init__(self, point_seq: _PointSequence) -> None:
         super().__init__(point_seq)
         self.label = "Loan value"
         self.color = "orange"
 
 
-def _plot_and_annotate(ax, artist):
+def _plot_and_annotate(ax: Axes, artist: _Artist) -> None:
     point_seq = artist.point_seq
     ts = point_seq.ts
     values = point_seq.values
@@ -406,7 +411,7 @@ def _plot_and_annotate(ax, artist):
         )
 
 
-def _plot_and_format(ax, artists):
+def _plot_and_format(ax: Axes, artists: list[_Artist]) -> None:
     for artist in artists:
         _plot_and_annotate(ax, artist)
 
