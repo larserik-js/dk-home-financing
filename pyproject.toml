@@ -43,6 +43,7 @@ module = [
     "dk_home_financing.sequences",
     "dk_home_financing.tax",
     "final_portfolio_vals",
+    "monthly_payments",
     "plot_home_financing",
 ]
 disallow_untyped_defs = true

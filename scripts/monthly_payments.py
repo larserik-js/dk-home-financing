@@ -5,34 +5,37 @@ from matplotlib.figure import Figure
 import numpy as np
 
 from dk_home_financing.output import OutputManager
+from dk_home_financing.sequences import FloatArray
 
 
 class _Results:
-    def __init__(self, min_loan_amount, max_loan_amount, n_years):
+    def __init__(
+        self, min_loan_amount: float, max_loan_amount: float, n_years: int
+    ) -> None:
         self._min_loan_amount = min_loan_amount
         self._max_loan_amount = max_loan_amount
         self._n_years = n_years
 
     @cached_property
-    def interest_rates(self):
+    def interest_rates(self) -> FloatArray:
         return np.linspace(0.01, 0.06, 6, endpoint=True)
 
     @staticmethod
-    def _calc_monthly_interest_rate(interest_rate):
+    def _calc_monthly_interest_rate(interest_rate: float) -> float:
         return interest_rate / 12
 
     @cached_property
-    def loan_amounts(self):
+    def loan_amounts(self) -> FloatArray:
         loan_amounts = np.linspace(
             self._min_loan_amount, self._max_loan_amount, 100, endpoint=True
         )
         return loan_amounts
 
     @cached_property
-    def _total_months(self):
+    def _total_months(self) -> int:
         return self._n_years * 12
 
-    def _calc_monthly_payment(self, monthly_rate):
+    def _calc_monthly_payment(self, monthly_rate: float) -> FloatArray:
         monthly_payment = self.loan_amounts * (
             (monthly_rate * (1 + monthly_rate) ** self._total_months)
             / ((1 + monthly_rate) ** self._total_months - 1)
@@ -40,8 +43,8 @@ class _Results:
         return monthly_payment
 
     @cached_property
-    def monthly_payments_by_interest_rate(self):
-        monthly_payments_by_interest_rate = dict()
+    def monthly_payments_by_interest_rate(self) -> dict[str, FloatArray]:
+        monthly_payments_by_interest_rate: dict[str, FloatArray] = {}
         for interest_rate in self.interest_rates:
             monthly_interest_rate = self._calc_monthly_interest_rate(
                 interest_rate
@@ -57,7 +60,9 @@ class _Results:
         return monthly_payments_by_interest_rate
 
 
-def _calc_results(min_loan_amount, max_loan_amount, n_years=30):
+def _calc_results(
+    min_loan_amount: float, max_loan_amount: float, n_years: int = 30
+) -> _Results:
     return _Results(min_loan_amount, max_loan_amount, n_years)
 
 
@@ -81,7 +86,7 @@ def _plot(results: _Results) -> Figure:
     return fig
 
 
-def main():
+def main() -> None:
     min_loan_amount = 1e6
     max_loan_amount = 5e6
     n_years = 30
