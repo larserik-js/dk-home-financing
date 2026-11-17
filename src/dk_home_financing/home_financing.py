@@ -5,7 +5,7 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 import numpy as np
 
-from .amortization import AmortizedLoan
+from .amortization import AmortizedLoan, PaymentSchedule
 from .sequences import (
     ContinuousSequence,
     MonthlySequence,
@@ -243,7 +243,7 @@ class _MonthlyFunds(MonthlySequence):
         loan_duration: int,
         init_net_income: float,
         init_disposable_income: float,
-        payment_schedule: dict[str, FloatArray],
+        payment_schedule: PaymentSchedule,
         cash_after_loan: float,
         home_taxes: _HomeTaxes,
     ) -> None:

@@ -1,8 +1,15 @@
 from functools import cached_property
+from typing import TypedDict
 
 import numpy as np
 
 from .sequences import FloatArray, MonthlySequence
+
+
+class PaymentSchedule(TypedDict):
+    principal_values: FloatArray
+    interest_values: FloatArray
+    total_values: FloatArray
 
 
 class AmortizedLoan(MonthlySequence):
@@ -45,7 +52,7 @@ class AmortizedLoan(MonthlySequence):
         return monthly_payment
 
     @cached_property
-    def payment_schedule(self) -> dict[str, FloatArray]:
+    def payment_schedule(self) -> PaymentSchedule:
         principal_values = np.zeros_like(self._ts)
         interest_values = np.zeros_like(self._ts)
 
@@ -67,7 +74,7 @@ class AmortizedLoan(MonthlySequence):
             remaining_principal -= principal
 
         total_values = principal_values + interest_values
-        payment_schedule = {
+        payment_schedule: PaymentSchedule = {
             "principal_values": principal_values,
             "interest_values": interest_values,
             "total_values": total_values,
