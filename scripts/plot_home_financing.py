@@ -1,4 +1,5 @@
 import argparse
+import sys
 
 from dk_home_financing import home_financing
 from dk_home_financing.home_financing import Config as Cfg
@@ -62,6 +63,11 @@ def _main():
     cfg = _params_from_cli()
 
     results = home_financing.calc_results(cfg)
+    if results is None:
+        sys.exit(
+            "Not affordable: the cash after the down payment and fees, or "
+            "the monthly funds, would go negative."
+        )
 
     _print_info(cfg, results)
 
