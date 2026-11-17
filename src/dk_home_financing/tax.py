@@ -1,6 +1,6 @@
 import numpy as np
 
-from .sequences import FloatArray
+from .typing_aliases import FloatArray
 
 
 _BUNDSKAT = 0.1201

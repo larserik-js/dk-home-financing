@@ -11,10 +11,10 @@ from .sequences import (
     MonthlySequence,
     YearlySequence,
     TotalValues,
-    FloatArray,
     PointSequence,
 )
 from . import tax
+from .typing_aliases import FloatArray
 
 
 @dataclass

@@ -5,7 +5,7 @@ from matplotlib.figure import Figure
 import numpy as np
 
 from dk_home_financing.output import OutputManager
-from dk_home_financing.sequences import FloatArray
+from dk_home_financing.typing_aliases import FloatArray
 
 
 class _Results:

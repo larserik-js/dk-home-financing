@@ -3,7 +3,8 @@ from typing import TypedDict
 
 import numpy as np
 
-from .sequences import FloatArray, MonthlySequence
+from .sequences import MonthlySequence
+from .typing_aliases import FloatArray
 
 
 class PaymentSchedule(TypedDict):

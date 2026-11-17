@@ -11,7 +11,7 @@ import pandas as pd
 
 from dk_home_financing import home_financing
 from dk_home_financing.output import OutputManager
-from dk_home_financing.sequences import FloatArray
+from dk_home_financing.typing_aliases import FloatArray
 
 
 _TITLE_SIZE = 8
