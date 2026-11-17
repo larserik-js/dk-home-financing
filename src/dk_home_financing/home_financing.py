@@ -14,9 +14,6 @@ from .sequences import (
 from . import tax
 
 
-OUTPUT_TYPE_DIR = "home_financing"
-
-
 @dataclass
 class Config:
     home_price: float = field(default=1e7, metadata={"help": "The home price"})

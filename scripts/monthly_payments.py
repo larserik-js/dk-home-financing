@@ -4,7 +4,6 @@ import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 import numpy as np
 
-from dk_home_financing import home_financing
 from dk_home_financing.output import OutputManager
 
 
@@ -91,7 +90,7 @@ def main():
 
     fig = _plot(results)
 
-    output = OutputManager(home_financing.OUTPUT_TYPE_DIR, base_dir="outputs")
+    output = OutputManager(None, base_dir="outputs")
     output_path = output.file_path("monthly_payments.pdf")
     fig.savefig(output_path)
     print(f"Saved plot to {output_path}.")

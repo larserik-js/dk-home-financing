@@ -165,7 +165,7 @@ def _plot(df):
 
 
 def _main():
-    output = OutputManager(home_financing.OUTPUT_TYPE_DIR, base_dir="outputs")
+    output = OutputManager(None, base_dir="outputs")
 
     home_prices = np.arange(5e6, 13e6, 1e6)
     init_cash = 6.7e6
