@@ -1,8 +1,6 @@
 import csv
 from pathlib import Path
 
-import pytest
-
 import real_estate_returns
 
 _COLUMNS = [
@@ -33,9 +31,6 @@ def test_save_table_writes_header_and_rows(tmp_path: Path):
     ]
 
 
-@pytest.mark.xfail(
-    strict=True, raises=IndexError, reason="columns come from the first row"
-)
 def test_save_table_writes_only_the_header_without_data(tmp_path: Path):
     path = tmp_path / "returns.csv"
     real_estate_returns._save_table([], path)

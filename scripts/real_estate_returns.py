@@ -311,6 +311,13 @@ def _calc_returns(df: pd.DataFrame, latest_idx: int) -> tuple[float, float]:
 
 _ReturnEntry = dict[str, str | float]
 
+_COLUMNS = (
+    "Area name",
+    "Property type",
+    "Average annual change (%)",
+    "Total change (%)",
+)
+
 
 def _get_return_data(dfs: list[pd.DataFrame]) -> list[_ReturnEntry]:
     return_data: list[_ReturnEntry] = []
@@ -342,10 +349,8 @@ def _get_return_data(dfs: list[pd.DataFrame]) -> list[_ReturnEntry]:
 def _save_table(
     return_data: list[_ReturnEntry], output_path: pathlib.Path
 ) -> None:
-    keys = return_data[0].keys()
-
     with open(output_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=keys)
+        writer = csv.DictWriter(f, fieldnames=_COLUMNS)
         writer.writeheader()
         writer.writerows(return_data)
 
