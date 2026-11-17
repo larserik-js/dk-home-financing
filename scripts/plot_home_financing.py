@@ -67,7 +67,7 @@ def _main():
 
     fig = home_financing.plot(results)
 
-    output = OutputManager(None, base_dir="outputs")
+    output = OutputManager(base_dir="outputs")
     output_path = output.file_path("home_financing.pdf")
     fig.savefig(output_path)
     print(f"Saved plot to {output_path}.")

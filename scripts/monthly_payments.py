@@ -90,7 +90,7 @@ def main():
 
     fig = _plot(results)
 
-    output = OutputManager(None, base_dir="outputs")
+    output = OutputManager(base_dir="outputs")
     output_path = output.file_path("monthly_payments.pdf")
     fig.savefig(output_path)
     print(f"Saved plot to {output_path}.")
