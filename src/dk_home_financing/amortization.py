@@ -2,17 +2,17 @@ from functools import cached_property
 
 import numpy as np
 
-from .sequences import MonthlySequence
+from .sequences import FloatArray, MonthlySequence
 
 
 class AmortizedLoan(MonthlySequence):
     def __init__(
         self,
-        init_principal,
-        eff_interest_rate,
-        loan_duration,
-        n_interest_only_years=0,
-    ):
+        init_principal: float,
+        eff_interest_rate: float,
+        loan_duration: int,
+        n_interest_only_years: int = 0,
+    ) -> None:
         super().__init__(loan_duration)
         self._init_principal = init_principal
         self._eff_interest_rate = eff_interest_rate
@@ -23,12 +23,12 @@ class AmortizedLoan(MonthlySequence):
         self._values = self._calc_values()
 
     @cached_property
-    def monthly_interest_rate(self):
+    def monthly_interest_rate(self) -> float:
         monthly_interest_rate = self._eff_interest_rate / 12
         return monthly_interest_rate
 
     @cached_property
-    def monthly_payment_after_interest_only_period(self):
+    def monthly_payment_after_interest_only_period(self) -> float:
         n_months_after_io_period = (
             self._total_months - self._n_interest_only_months
         )
@@ -45,7 +45,7 @@ class AmortizedLoan(MonthlySequence):
         return monthly_payment
 
     @cached_property
-    def payment_schedule(self):
+    def payment_schedule(self) -> dict[str, FloatArray]:
         principal_values = np.zeros_like(self._ts)
         interest_values = np.zeros_like(self._ts)
 
@@ -75,12 +75,12 @@ class AmortizedLoan(MonthlySequence):
 
         return payment_schedule
 
-    def _calc_values(self):
+    def _calc_values(self) -> FloatArray:
         principal_vals = self.payment_schedule["principal_values"]
         remaining_debt_vals = principal_vals.cumsum() - principal_vals.sum()
         return remaining_debt_vals
 
-    def print_schedule(self):
+    def print_schedule(self) -> None:
         for month, (principal, interest, total) in enumerate(
             zip(
                 self.payment_schedule["principal_values"],
