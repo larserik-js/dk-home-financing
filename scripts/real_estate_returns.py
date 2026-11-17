@@ -7,10 +7,10 @@ import pathlib
 import re
 import requests
 import time
-from typing import List
 
 from bs4 import BeautifulSoup, Tag
 import numpy as np
+from numpy.typing import NDArray
 import pandas as pd
 from platformdirs import user_cache_dir
 
@@ -21,7 +21,7 @@ class _FetchError(Exception):
     pass
 
 
-def _get_area_codes() -> np.ndarray:
+def _get_area_codes() -> NDArray[np.int64]:
     # Values in range 1000-1999
     postal_codes = np.arange(21000, 30000, 1)
     commune_identifiers = np.arange(71000, 80000, 1)
@@ -30,21 +30,21 @@ def _get_area_codes() -> np.ndarray:
 
 
 class _Cache:
-    def __init__(self, ttl_days):
+    def __init__(self, ttl_days: float) -> None:
         self._ttl_seconds = ttl_days * 86400
 
     @cached_property
-    def cache_dir(self):
+    def cache_dir(self) -> pathlib.Path:
         cache_dir = pathlib.Path(user_cache_dir("dk_home_financing"))
         cache_dir.mkdir(exist_ok=True)
         return cache_dir
 
-    def make_cache_path(self, cache_key_source):
+    def make_cache_path(self, cache_key_source: str) -> pathlib.Path:
         cache_key = hashlib.sha256(cache_key_source.encode()).hexdigest()
         cache_path = self.cache_dir / f"{cache_key}.parquet"
         return cache_path
 
-    def is_fresh(self, cache_path):
+    def is_fresh(self, cache_path: pathlib.Path) -> bool:
         if not cache_path.exists():
             return False
         mtime = os.path.getmtime(cache_path)
@@ -71,20 +71,20 @@ def _find_section_heading(soup: BeautifulSoup) -> Tag:
     raise RuntimeError('Could not find section <h3> containing "Udvikling i"')
 
 
-def _extract_area_name(heading):
+def _extract_area_name(heading: Tag) -> str:
     area_name = heading.text.split(" for ", 1)[1]
     area_name = area_name.rstrip()
     return area_name
 
 
-def _parse_header_row(header_span: Tag) -> List[str]:
+def _parse_header_row(header_span: Tag) -> list[str]:
     """
     Extracts the column names from the header <span>.
     """
     return [elem.get_text(strip=True) for elem in header_span.find_all()]
 
 
-def _parse_data_rows(header_span: Tag) -> List[List[str]]:
+def _parse_data_rows(header_span: Tag) -> list[list[str]]:
     """
     Extracts all rows after the header <span>.
     Rows are in subsequent <div> elements until the next <h3>.
@@ -109,7 +109,7 @@ def _parse_data_rows(header_span: Tag) -> List[List[str]]:
 
 def _fetch_boliga_price_dev(
     prepared_req: requests.models.PreparedRequest,
-) -> tuple[str, List[List[str]]]:
+) -> tuple[str, list[list[str]]]:
     """
     Fetches and structures the 'Udvikling i ...' data from Boliga.
     Returns the area name and a list of rows, where each row is a list of
@@ -132,19 +132,24 @@ def _fetch_boliga_price_dev(
     return area_name, header_and_rows
 
 
-def _is_eligible(row, pattern):
-    is_eligible = pattern.match(row[0])
+def _is_eligible(row: list[str], pattern: re.Pattern[str]) -> bool:
+    is_eligible = pattern.match(row[0]) is not None
     return is_eligible
 
 
-def _filter_rows(rows):
+def _filter_rows(rows: list[list[str]]) -> list[list[str]]:
     pattern = re.compile(r"^\d\.\s[a-z]{2}\s\d{4}$")
     filtered_rows = [row for row in rows if _is_eligible(row, pattern)]
     return filtered_rows
 
 
 class _DataFrameBuilder:
-    def __init__(self, area_name, property_type_idx, filtered_rows):
+    def __init__(
+        self,
+        area_name: str,
+        property_type_idx: int,
+        filtered_rows: list[list[str]],
+    ) -> None:
         self._area_name = area_name
         self._property_type_idx = property_type_idx
         self._property_types = [
@@ -154,7 +159,7 @@ class _DataFrameBuilder:
         ]
         self._filtered_rows = filtered_rows
 
-    def _process_df(self):
+    def _process_df(self) -> pd.DataFrame:
         columns = [
             "Periode",
             "Pris pr. m2",
@@ -171,20 +176,22 @@ class _DataFrameBuilder:
             df.columns = columns
         return df
 
-    def _attach_metadata(self, processed_df):
+    def _attach_metadata(self, processed_df: pd.DataFrame) -> None:
         processed_df.attrs["area_name"] = self._area_name
         processed_df.attrs["property_type"] = self._property_types[
             self._property_type_idx
         ]
 
     @cached_property
-    def prepared_df(self):
+    def prepared_df(self) -> pd.DataFrame:
         df = self._process_df()
         self._attach_metadata(df)
         return df
 
 
-def _fetch_df(prepared_req, property_type_idx):
+def _fetch_df(
+    prepared_req: requests.PreparedRequest, property_type_idx: int
+) -> pd.DataFrame:
     area_name, table_rows = _fetch_boliga_price_dev(prepared_req)
     if len(area_name) == 0:
         raise _FetchError(
@@ -197,7 +204,9 @@ def _fetch_df(prepared_req, property_type_idx):
     return df
 
 
-def _get_df(area_code, property_type_idx, cache):
+def _get_df(
+    area_code: int, property_type_idx: int, cache: _Cache
+) -> pd.DataFrame | None:
     # 'data': 0 = pris pr. m2; 1 = antal handler
     params = {"area": area_code, "type": property_type_idx, "data": 0}
     headers = {"User-Agent": "Mozilla/5.0"}
@@ -210,6 +219,8 @@ def _get_df(area_code, property_type_idx, cache):
 
     prepared_req = req.prepare()
     cache_key_source = prepared_req.url
+    if cache_key_source is None:
+        raise RuntimeError("The prepared request has no URL.")
     cache_path = cache.make_cache_path(cache_key_source)
     failed_marker = cache_path.with_suffix(".failed")
 
@@ -229,7 +240,11 @@ def _get_df(area_code, property_type_idx, cache):
                 return None
 
 
-def _run_with_threads(area_codes, property_type_inds, cache):
+def _run_with_threads(
+    area_codes: NDArray[np.int64],
+    property_type_inds: list[int],
+    cache: _Cache,
+) -> list[pd.DataFrame]:
     with ThreadPoolExecutor() as executor:
         futures = []
         for area_code in area_codes:
@@ -244,7 +259,7 @@ def _run_with_threads(area_codes, property_type_inds, cache):
     return dfs
 
 
-def _get_valid_latest_idx(df):
+def _get_valid_latest_idx(df: pd.DataFrame) -> int:
     n_tries = 10
     max_i = min(n_tries, len(df))
 
@@ -255,7 +270,7 @@ def _get_valid_latest_idx(df):
     raise ValueError
 
 
-def _get_total_change_pct(df, latest_idx):
+def _get_total_change_pct(df: pd.DataFrame, latest_idx: int) -> float:
     total_change_pct = df["Ændring siden 1992"].iloc[latest_idx]
     # Remove ' %'
     total_change_pct = total_change_pct[:-2]
@@ -263,11 +278,11 @@ def _get_total_change_pct(df, latest_idx):
     return total_change_pct
 
 
-def _extract_year(period_str):
+def _extract_year(period_str: str) -> int:
     return int(period_str[-4:])
 
 
-def _get_n_years(df, latest_idx):
+def _get_n_years(df: pd.DataFrame, latest_idx: int) -> int:
     periods = df["Periode"]
     first_year = _extract_year(periods.iloc[-1])
     last_year = _extract_year(periods.iloc[latest_idx])
@@ -275,13 +290,15 @@ def _get_n_years(df, latest_idx):
     return n_years
 
 
-def _calc_avg_yearly_change_pct(total_change_pct, n_years):
+def _calc_avg_yearly_change_pct(
+    total_change_pct: float, n_years: int
+) -> float:
     avg_yearly_change = (1 + 0.01 * total_change_pct) ** (1 / n_years) - 1
     avg_yearly_change_pct = avg_yearly_change * 100.0
     return avg_yearly_change_pct
 
 
-def _calc_returns(df, latest_idx):
+def _calc_returns(df: pd.DataFrame, latest_idx: int) -> tuple[float, float]:
     total_change_pct = _get_total_change_pct(df, latest_idx)
     n_years = _get_n_years(df, latest_idx)
     avg_yearly_change_pct = _calc_avg_yearly_change_pct(
@@ -290,8 +307,11 @@ def _calc_returns(df, latest_idx):
     return avg_yearly_change_pct, total_change_pct
 
 
-def _get_return_data(dfs):
-    return_data = []
+_ReturnEntry = dict[str, str | float]
+
+
+def _get_return_data(dfs: list[pd.DataFrame]) -> list[_ReturnEntry]:
+    return_data: list[_ReturnEntry] = []
 
     for df in dfs:
         try:
@@ -317,7 +337,7 @@ def _get_return_data(dfs):
     return return_data
 
 
-def _save_table(return_data):
+def _save_table(return_data: list[_ReturnEntry]) -> None:
     keys = return_data[0].keys()
 
     output_dir = pathlib.Path("outputs")
@@ -328,7 +348,7 @@ def _save_table(return_data):
         writer.writerows(return_data)
 
 
-def main():
+def main() -> None:
     area_codes = _get_area_codes()
     property_type_inds = [0, 1]
 

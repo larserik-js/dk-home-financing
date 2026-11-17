@@ -45,6 +45,7 @@ module = [
     "final_portfolio_vals",
     "monthly_payments",
     "plot_home_financing",
+    "real_estate_returns",
 ]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
