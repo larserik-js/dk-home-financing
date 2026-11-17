@@ -35,3 +35,8 @@ dev = [
 
 [tool.mypy]
 files = ["src", "scripts", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["dk_home_financing.sequences"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
