@@ -9,7 +9,7 @@ import requests
 import time
 from typing import List
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 import numpy as np
 import pandas as pd
 from platformdirs import user_cache_dir
@@ -60,7 +60,7 @@ def _fetch_html(
     return BeautifulSoup(response.text, "html.parser")
 
 
-def _find_section_heading(soup: BeautifulSoup) -> BeautifulSoup:
+def _find_section_heading(soup: BeautifulSoup) -> Tag:
     """
     Find the <h3> heading for the target section:
     Something like 'Udvikling i ...'.
@@ -77,14 +77,14 @@ def _extract_area_name(heading):
     return area_name
 
 
-def _parse_header_row(header_span: BeautifulSoup) -> List[str]:
+def _parse_header_row(header_span: Tag) -> List[str]:
     """
     Extracts the column names from the header <span>.
     """
     return [elem.get_text(strip=True) for elem in header_span.find_all()]
 
 
-def _parse_data_rows(header_span: BeautifulSoup) -> List[List[str]]:
+def _parse_data_rows(header_span: Tag) -> List[List[str]]:
     """
     Extracts all rows after the header <span>.
     Rows are in subsequent <div> elements until the next <h3>.
@@ -109,10 +109,11 @@ def _parse_data_rows(header_span: BeautifulSoup) -> List[List[str]]:
 
 def _fetch_boliga_price_dev(
     prepared_req: requests.models.PreparedRequest,
-) -> List[List[str]]:
+) -> tuple[str, List[List[str]]]:
     """
     Fetches and structures the 'Udvikling i ...' data from Boliga.
-    Returns a list of rows, where each row is a list of cell values.
+    Returns the area name and a list of rows, where each row is a list of
+    cell values.
     """
     soup = _fetch_html(prepared_req)
 
