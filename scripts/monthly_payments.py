@@ -1,7 +1,11 @@
 from functools import cached_property
 
 import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 import numpy as np
+
+from dk_home_financing import home_financing
+from dk_home_financing.output import OutputManager
 
 
 class _Results:
@@ -58,21 +62,24 @@ def _calc_results(min_loan_amount, max_loan_amount, n_years=30):
     return _Results(min_loan_amount, max_loan_amount, n_years)
 
 
-def _plot(results):
+def _plot(results: _Results) -> Figure:
+    fig, ax = plt.subplots()
+
     for interest_rate in results.interest_rates:
         monthly_payments = results.monthly_payments_by_interest_rate[
             str(interest_rate)
         ]
-        plt.plot(
+        ax.plot(
             results.loan_amounts,
             monthly_payments,
             label=f"{interest_rate:.2f}",
         )
 
-    plt.xlabel("Loan amount (DKK)")
-    plt.ylabel("Monthly payment (DKK)")
-    plt.legend(title="Interest rate:", loc="best")
-    plt.show()
+    ax.set_xlabel("Loan amount (DKK)")
+    ax.set_ylabel("Monthly payment (DKK)")
+    ax.legend(title="Interest rate:", loc="best")
+
+    return fig
 
 
 def main():
@@ -82,7 +89,12 @@ def main():
 
     results = _calc_results(min_loan_amount, max_loan_amount, n_years)
 
-    _plot(results)
+    fig = _plot(results)
+
+    output = OutputManager(home_financing.OUTPUT_TYPE_DIR, base_dir="outputs")
+    output_path = output.file_path("monthly_payments.pdf")
+    fig.savefig(output_path)
+    print(f"Saved plot to {output_path}.")
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@ import argparse
 
 from dk_home_financing import home_financing
 from dk_home_financing.home_financing import Config as Cfg
+from dk_home_financing.output import OutputManager
 
 
 def _params_from_cli() -> Cfg:
@@ -64,7 +65,12 @@ def _main():
 
     _print_info(cfg, results)
 
-    home_financing.plot(results)
+    fig = home_financing.plot(results)
+
+    output = OutputManager(home_financing.OUTPUT_TYPE_DIR, base_dir="outputs")
+    output_path = output.file_path("home_financing.pdf")
+    fig.savefig(output_path)
+    print(f"Saved plot to {output_path}.")
 
 
 if __name__ == "__main__":

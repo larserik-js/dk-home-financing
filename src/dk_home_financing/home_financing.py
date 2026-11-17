@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 
 import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 import numpy as np
 
 from .amortization import AmortizedLoan
@@ -403,7 +404,7 @@ def _plot_and_format(ax, artists):
     plt.tight_layout()
 
 
-def plot(results):
+def plot(results: "_Results") -> Figure:
     fig, ax = plt.subplots(1, figsize=(8, 6))
 
     artists = [
@@ -414,7 +415,8 @@ def plot(results):
     ]
 
     _plot_and_format(ax, artists)
-    plt.show()
+
+    return fig
 
 
 @dataclass
