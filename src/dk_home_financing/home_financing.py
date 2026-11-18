@@ -39,13 +39,16 @@ class Config:
         default=0, metadata={"help": "Number of interest-only years"}
     )
     loan_interest_rate: float = field(
-        default=0.04, metadata={"help": "The loan interest rate"}
+        default=0.04,
+        metadata={"help": "The nominal annual loan interest rate"},
     )
     home_appreciation_rate: float = field(
-        default=0.07, metadata={"help": "The home appreciation rate"}
+        default=0.07,
+        metadata={"help": "The effective annual home appreciation rate"},
     )
     financial_return_rate: float = field(
-        default=0.07, metadata={"help": "The financial return rate"}
+        default=0.07,
+        metadata={"help": "The effective annual financial return rate"},
     )
 
 
@@ -189,8 +192,8 @@ class _HomeValues(YearlySequence):
         self._values = self._calc_values()
 
     def _calc_values(self) -> FloatArray:
-        home_values = self._home_price * np.exp(
-            self._home_appreciation_rate * self._ts
+        home_values = (
+            self._home_price * (1 + self._home_appreciation_rate) ** self._ts
         )
         return home_values
 
@@ -292,7 +295,7 @@ class _NetFinancialValues(MonthlySequence):
         monthly_funds: FloatArray,
     ) -> None:
         super().__init__(n_years)
-        self._monthly_return_rate = np.exp(financial_return_rate / 12) - 1
+        self._monthly_return_rate = (1 + financial_return_rate) ** (1 / 12) - 1
         self._monthly_funds = monthly_funds
         self._taxes = np.zeros_like(monthly_funds)
         self._values = self._calc_values()
