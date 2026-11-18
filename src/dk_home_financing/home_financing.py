@@ -123,7 +123,9 @@ class _RealkreditLoan:
         self._init_principal = self._calc_init_principal()
         self._fees = _RealkreditLoanFees(self._nominal_loan_amount).tot_fees
         self._nominal_interest_rate = nominal_interest_rate
-        self._eff_interest_rate = self._calc_eff_interest_rate()
+        self._interest_rate_with_bidrag = (
+            self._calc_interest_rate_with_bidrag()
+        )
 
     def _calc_bracket_weights(self) -> FloatArray:
         brackets = np.array([0.4, 0.6, 0.8])
@@ -145,9 +147,9 @@ class _RealkreditLoan:
         bidrag = np.sum(weights * rates)
         return bidrag
 
-    def _calc_eff_interest_rate(self) -> float:
-        eff_interest_rate = self._nominal_interest_rate + self._bidrag
-        return eff_interest_rate
+    def _calc_interest_rate_with_bidrag(self) -> float:
+        interest_rate_with_bidrag = self._nominal_interest_rate + self._bidrag
+        return interest_rate_with_bidrag
 
     def _calc_kurstab(self) -> float:
         kurstab = 0.02 * self._nominal_loan_amount
@@ -181,8 +183,8 @@ class _RealkreditLoan:
         return self._fees
 
     @property
-    def eff_interest_rate(self) -> float:
-        return self._eff_interest_rate
+    def interest_rate_with_bidrag(self) -> float:
+        return self._interest_rate_with_bidrag
 
 
 def _calc_cash_after_loan(
@@ -482,7 +484,7 @@ def calc_results(cfg: Config) -> Results | None:
     )
     amortized_loan = AmortizedLoan(
         realkredit_loan.init_principal,
-        realkredit_loan.eff_interest_rate,
+        realkredit_loan.interest_rate_with_bidrag,
         cfg.loan_duration,
         n_interest_only_years=cfg.interest_only_years,
     )

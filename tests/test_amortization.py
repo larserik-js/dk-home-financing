@@ -6,7 +6,7 @@ from dk_home_financing.amortization import AmortizedLoan, annuity_payment
 
 def test_total_values_add_to_principal_and_interest():
     amortized_loan = AmortizedLoan(
-        init_principal=5e6, eff_interest_rate=0.04, loan_duration=30
+        init_principal=5e6, nominal_interest_rate=0.04, loan_duration=30
     )
     sched = amortized_loan.payment_schedule
     total_values_add_to_principal_and_interest = np.allclose(
@@ -35,7 +35,7 @@ def test_annuity_payment_scales_elementwise_with_principal_arrays():
 def test_loan_payment_after_interest_only_period_is_the_annuity():
     loan = AmortizedLoan(
         init_principal=5e6,
-        eff_interest_rate=0.04,
+        nominal_interest_rate=0.04,
         loan_duration=30,
         n_interest_only_years=10,
     )

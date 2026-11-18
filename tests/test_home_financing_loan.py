@@ -64,7 +64,7 @@ def test_fees(results):
         (8e6, (0.4 * 0.0033 + 0.2 * 0.008 + 0.2 * 0.01) / 0.8),
     ],
 )
-def test_eff_interest_rate_adds_weighted_bidrag(loan_amount, expected_bidrag):
+def test_interest_rate_adds_weighted_bidrag(loan_amount, expected_bidrag):
     # Enough cash and income that every loan amount is feasible.
     cfg = Config(
         loan_amount=loan_amount,
@@ -73,7 +73,7 @@ def test_eff_interest_rate_adds_weighted_bidrag(loan_amount, expected_bidrag):
     )
     results = calc_results(cfg)
     assert results is not None
-    assert results.realkredit_loan.eff_interest_rate == pytest.approx(
+    assert results.realkredit_loan.interest_rate_with_bidrag == pytest.approx(
         cfg.loan_interest_rate + expected_bidrag
     )
 
@@ -83,7 +83,7 @@ def test_buying_without_a_loan_has_no_bidrag_and_finite_values():
     cfg = Config(loan_amount=0.0, init_cash=1.2e7)
     results = calc_results(cfg)
     assert results is not None
-    assert results.realkredit_loan.eff_interest_rate == pytest.approx(
+    assert results.realkredit_loan.interest_rate_with_bidrag == pytest.approx(
         cfg.loan_interest_rate
     )
     assert np.all(np.isfinite(results.total_values.values))
@@ -99,12 +99,14 @@ def test_amortized_loan_repays_the_init_principal(results):
     )
 
 
-def test_amortized_loan_uses_eff_interest_rate(results):
+def test_amortized_loan_uses_interest_rate_with_bidrag(results):
     first_interest = results.amortized_loan.payment_schedule[
         "interest_values"
     ][1]
     expected = (
-        DEFAULT_INIT_PRINCIPAL * results.realkredit_loan.eff_interest_rate / 12
+        DEFAULT_INIT_PRINCIPAL
+        * results.realkredit_loan.interest_rate_with_bidrag
+        / 12
     )
     assert first_interest == pytest.approx(expected)
 

@@ -25,13 +25,13 @@ class AmortizedLoan(MonthlySequence):
     def __init__(
         self,
         init_principal: float,
-        eff_interest_rate: float,
+        nominal_interest_rate: float,
         loan_duration: int,
         n_interest_only_years: int = 0,
     ) -> None:
         super().__init__(loan_duration)
         self._init_principal = init_principal
-        self._eff_interest_rate = eff_interest_rate
+        self._nominal_interest_rate = nominal_interest_rate
         self._loan_duration = loan_duration
         self._n_interest_only_years = n_interest_only_years
         self._n_interest_only_months = n_interest_only_years * 12
@@ -40,7 +40,7 @@ class AmortizedLoan(MonthlySequence):
 
     @cached_property
     def monthly_interest_rate(self) -> float:
-        monthly_interest_rate = self._eff_interest_rate / 12
+        monthly_interest_rate = self._nominal_interest_rate / 12
         return monthly_interest_rate
 
     @cached_property
