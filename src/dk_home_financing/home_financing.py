@@ -50,6 +50,17 @@ class Config:
         default=0.07,
         metadata={"help": "The effective annual financial return rate"},
     )
+    n_adults: int = field(
+        default=2,
+        metadata={
+            "help": "Adults in the household (1 or 2); with 2, the equity tax"
+            " cutoff is shared (assumes married or a portfolio split evenly)"
+        },
+    )
+
+    def __post_init__(self) -> None:
+        if self.n_adults not in (1, 2):
+            raise ValueError(f"n_adults must be 1 or 2, not {self.n_adults}")
 
 
 class _RealkreditLoanFees:
@@ -293,8 +304,10 @@ class _NetFinancialValues(MonthlySequence):
         n_years: int,
         financial_return_rate: float,
         monthly_funds: FloatArray,
+        n_adults: int = 1,
     ) -> None:
         super().__init__(n_years)
+        self._equity_tax_cutoff = n_adults * tax.EQUITY_TAX_CUTOFF
         self._monthly_return_rate = (1 + financial_return_rate) ** (1 / 12) - 1
         self._monthly_funds = monthly_funds
         self._taxes = np.zeros_like(monthly_funds)
@@ -304,10 +317,9 @@ class _NetFinancialValues(MonthlySequence):
     def taxes(self) -> FloatArray:
         return self._taxes
 
-    @staticmethod
-    def _calc_yearly_tax(yearly_gain: float) -> float:
+    def _calc_yearly_tax(self, yearly_gain: float) -> float:
         yearly_tax = tax.calc_bracket_taxes(
-            cutoff=tax.EQUITY_TAX_CUTOFF,
+            cutoff=self._equity_tax_cutoff,
             low_rate=tax.EQUITY_TAX_RATE_LOW,
             high_rate=tax.EQUITY_TAX_RATE_HIGH,
             taxable_values=np.array([yearly_gain]),
@@ -484,7 +496,10 @@ def calc_results(cfg: Config) -> Results | None:
         return None
 
     net_investment_values = _NetFinancialValues(
-        cfg.loan_duration, cfg.financial_return_rate, monthly_funds.values
+        cfg.loan_duration,
+        cfg.financial_return_rate,
+        monthly_funds.values,
+        cfg.n_adults,
     )
 
     point_sequences = [home_values, net_investment_values, amortized_loan]

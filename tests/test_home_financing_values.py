@@ -99,11 +99,13 @@ def test_financial_return_rate_is_an_effective_annual_rate(
     np.testing.assert_allclose(net_values.values, expected)
 
 
-def _one_time_investment(n_years: int) -> home_financing._NetFinancialValues:
-    # 1M invested in month 0 at 7 %, nothing after.
+def _one_time_investment(
+    n_years: int, n_adults: int = 1
+) -> home_financing._NetFinancialValues:
+    # 1M invested in month 0 at 7 % a year, nothing after.
     funds = np.zeros(12 * n_years + 1)
     funds[0] = 1e6
-    return home_financing._NetFinancialValues(n_years, 0.07, funds)
+    return home_financing._NetFinancialValues(n_years, 0.07, funds, n_adults)
 
 
 def test_net_values_never_fall_below_contributions():
@@ -111,8 +113,12 @@ def test_net_values_never_fall_below_contributions():
     assert np.all(net_values.values[1:] > 1e6)
 
 
-def test_each_years_tax_is_bracket_tax_on_that_years_gain():
-    net_values = _one_time_investment(n_years=2)
+# The yearly gain (~70,000) is above one adult's cutoff, but below two.
+@pytest.mark.parametrize("n_adults", [1, 2])
+def test_each_years_tax_is_bracket_tax_on_that_years_gain(
+    n_adults: int,
+) -> None:
+    net_values = _one_time_investment(n_years=2, n_adults=n_adults)
     for year_end in (12, 24):
         year_start = year_end - 12
         year_tax = net_values.taxes[year_start + 1 : year_end + 1].sum()
@@ -122,12 +128,28 @@ def test_each_years_tax_is_bracket_tax_on_that_years_gain():
             + year_tax
         )
         expected_tax = tax.calc_bracket_taxes(
-            cutoff=tax.EQUITY_TAX_CUTOFF,
+            cutoff=n_adults * tax.EQUITY_TAX_CUTOFF,
             low_rate=tax.EQUITY_TAX_RATE_LOW,
             high_rate=tax.EQUITY_TAX_RATE_HIGH,
             taxable_values=np.array([year_gain]),
         )[0]
         assert year_tax == pytest.approx(expected_tax)
+
+
+def test_two_adults_end_with_more_investments_than_one() -> None:
+    one_adult = calc_results(Config(n_adults=1))
+    two_adults = calc_results(Config(n_adults=2))
+    assert one_adult is not None and two_adults is not None
+    assert (
+        two_adults.net_investment_values.values[-1]
+        > one_adult.net_investment_values.values[-1]
+    )
+
+
+@pytest.mark.parametrize("n_adults", [0, 3])
+def test_config_rejects_other_than_one_or_two_adults(n_adults: int) -> None:
+    with pytest.raises(ValueError, match="n_adults"):
+        Config(n_adults=n_adults)
 
 
 def test_tax_is_withheld_monthly_and_stops_compounding(
