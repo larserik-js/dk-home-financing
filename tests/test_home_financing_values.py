@@ -29,6 +29,14 @@ def test_home_values_are_yearly_and_appreciate_continuously():
     assert home_values.values[-1] == pytest.approx(1e7 * np.exp(0.07 * 30))
 
 
+@pytest.mark.xfail(strict=True, reason="The rate is treated as continuous")
+def test_home_appreciation_rate_is_an_effective_annual_rate() -> None:
+    home_values = home_financing._HomeValues(
+        n_years=2, home_price=1e7, home_appreciation_rate=0.07
+    )
+    np.testing.assert_allclose(home_values.values, 1e7 * 1.07 ** np.arange(3))
+
+
 # --- Home taxes -------------------------------------------------------------
 
 
@@ -82,6 +90,17 @@ def test_no_returns_and_no_taxes_at_zero_return_rate():
     funds = np.full(12 * 2 + 1, 1000.0)
     net_values = home_financing._NetFinancialValues(2, 0.0, funds)
     np.testing.assert_allclose(net_values.values, np.cumsum(funds))
+
+
+@pytest.mark.xfail(strict=True, reason="The rate is treated as continuous")
+def test_financial_return_rate_is_an_effective_annual_rate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(tax, "EQUITY_TAX_RATE_LOW", 0.0)
+    monkeypatch.setattr(tax, "EQUITY_TAX_RATE_HIGH", 0.0)
+    net_values = _one_time_investment(n_years=2)
+    expected = 1e6 * 1.07 ** (np.arange(12 * 2 + 1) / 12)
+    np.testing.assert_allclose(net_values.values, expected)
 
 
 def _one_time_investment(n_years: int) -> home_financing._NetFinancialValues:
