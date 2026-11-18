@@ -17,7 +17,10 @@ GRUNDSKYLD = 0.0051  # For Copenhagen (2026)
 # 2024 tax reform
 EJENDOMSVAERDISKAT_LOW = 0.0051
 EJENDOMSVAERDISKAT_HIGH = 0.014
-EJENDOMSVAERDISKAT_CUTOFF = 9_200_000
+# 9.2M at 2024 level, adjusted every second year by an owner-occupied
+# home value index (ESL § 22). 2026-2027 value per Nordea and lex.dk;
+# no official publication found.
+EJENDOMSVAERDISKAT_CUTOFF = 9_007_000
 
 
 def calc_bracket_taxes(

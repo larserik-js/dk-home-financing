@@ -11,8 +11,8 @@ def _yearly_home_tax(home_value: float) -> float:
     taxable_property = 0.8 * 0.8 * home_value
     taxable_land = 0.8 * 0.6 * 0.8 * home_value
     property_tax = tax.EJENDOMSVAERDISKAT_LOW * min(
-        taxable_property, 9_200_000
-    ) + tax.EJENDOMSVAERDISKAT_HIGH * max(taxable_property - 9_200_000, 0.0)
+        taxable_property, 9_007_000
+    ) + tax.EJENDOMSVAERDISKAT_HIGH * max(taxable_property - 9_007_000, 0.0)
     land_tax = tax.GRUNDSKYLD * taxable_land
     return property_tax + land_tax
 
@@ -42,7 +42,7 @@ def test_home_appreciation_rate_is_an_effective_annual_rate() -> None:
     [
         # Taxable property value 6.4M: only the low rate.
         1e7,
-        # Taxable property value 9.6M: 0.4M above the 9.2M cutoff.
+        # Taxable property value 9.6M: 0.593M above the 9.007M cutoff.
         1.5e7,
     ],
 )
