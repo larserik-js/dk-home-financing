@@ -16,7 +16,7 @@ def _read_rows(path: Path) -> list[list[str]]:
         return list(csv.reader(f))
 
 
-def test_save_table_writes_header_and_rows(tmp_path: Path):
+def test_save_table_writes_header_and_rows(tmp_path: Path) -> None:
     path = tmp_path / "returns.csv"
     entry: real_estate_returns._ReturnEntry = {
         "Area name": "Area",
@@ -31,7 +31,9 @@ def test_save_table_writes_header_and_rows(tmp_path: Path):
     ]
 
 
-def test_save_table_writes_only_the_header_without_data(tmp_path: Path):
+def test_save_table_writes_only_the_header_without_data(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "returns.csv"
     real_estate_returns._save_table([], path)
     assert _read_rows(path) == [_COLUMNS]

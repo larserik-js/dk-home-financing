@@ -20,12 +20,12 @@ def fig() -> Iterator[Figure]:
     plt.close(fig)
 
 
-def test_plot_returns_a_figure_with_one_axes(fig):
+def test_plot_returns_a_figure_with_one_axes(fig: Figure) -> None:
     assert isinstance(fig, Figure)
     assert len(fig.axes) == 1
 
 
-def test_plot_draws_one_line_per_value_sequence(fig):
+def test_plot_draws_one_line_per_value_sequence(fig: Figure) -> None:
     labels = [line.get_label() for line in fig.axes[0].get_lines()]
     assert labels == [
         "Home value",

@@ -4,7 +4,7 @@ import pytest
 from dk_home_financing.amortization import AmortizedLoan, annuity_payment
 
 
-def test_total_values_add_to_principal_and_interest():
+def test_total_values_add_to_principal_and_interest() -> None:
     amortized_loan = AmortizedLoan(
         init_principal=5e6, nominal_interest_rate=0.04, loan_duration=30
     )
@@ -16,7 +16,7 @@ def test_total_values_add_to_principal_and_interest():
     assert total_values_add_to_principal_and_interest
 
 
-def test_annuity_payments_discount_back_to_the_principal():
+def test_annuity_payments_discount_back_to_the_principal() -> None:
     monthly_rate = 0.04 / 12
     n_months = 360
     payment = annuity_payment(1e6, monthly_rate, n_months)
@@ -25,14 +25,14 @@ def test_annuity_payments_discount_back_to_the_principal():
     assert present_value == pytest.approx(1e6)
 
 
-def test_annuity_payment_scales_elementwise_with_principal_arrays():
+def test_annuity_payment_scales_elementwise_with_principal_arrays() -> None:
     principals = np.array([1e6, 2e6, 5e6])
     payments = annuity_payment(principals, 0.04 / 12, 360)
     expected = [annuity_payment(p, 0.04 / 12, 360) for p in principals]
     np.testing.assert_allclose(payments, expected)
 
 
-def test_loan_payment_after_interest_only_period_is_the_annuity():
+def test_loan_payment_after_interest_only_period_is_the_annuity() -> None:
     loan = AmortizedLoan(
         init_principal=5e6,
         nominal_interest_rate=0.04,

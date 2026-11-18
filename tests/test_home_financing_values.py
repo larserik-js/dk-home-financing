@@ -48,7 +48,7 @@ def test_home_appreciation_rate_is_an_effective_annual_rate() -> None:
         1.5e7,
     ],
 )
-def test_home_taxes_are_spread_evenly_over_the_year(home_price):
+def test_home_taxes_are_spread_evenly_over_the_year(home_price: float) -> None:
     home_values = home_financing._HomeValues(
         n_years=2, home_price=home_price, home_appreciation_rate=0.0
     )
@@ -58,7 +58,7 @@ def test_home_taxes_are_spread_evenly_over_the_year(home_price):
     np.testing.assert_allclose(home_taxes.values[1:], expected_monthly)
 
 
-def test_home_taxes_follow_the_home_value_at_year_end():
+def test_home_taxes_follow_the_home_value_at_year_end() -> None:
     home_values = home_financing._HomeValues(
         n_years=2, home_price=1e7, home_appreciation_rate=0.07
     )
@@ -69,7 +69,7 @@ def test_home_taxes_follow_the_home_value_at_year_end():
     )
 
 
-def test_home_taxes_reduce_monthly_funds():
+def test_home_taxes_reduce_monthly_funds() -> None:
     with_cheap_home = calc_results(Config(home_price=9e6, loan_amount=4e6))
     with_default_home = calc_results(Config())
     assert with_cheap_home is not None
@@ -128,7 +128,7 @@ def test_extra_interest_deduction_applies_only_up_to_the_limit(
 # --- Net investment values --------------------------------------------------
 
 
-def test_no_returns_and_no_taxes_at_zero_return_rate():
+def test_no_returns_and_no_taxes_at_zero_return_rate() -> None:
     funds = np.full(12 * 2 + 1, 1000.0)
     net_values = home_financing._NetFinancialValues(2, 0.0, funds)
     np.testing.assert_allclose(net_values.values, np.cumsum(funds))
@@ -153,7 +153,7 @@ def _one_time_investment(
     return home_financing._NetFinancialValues(n_years, 0.07, funds, n_adults)
 
 
-def test_net_values_never_fall_below_contributions():
+def test_net_values_never_fall_below_contributions() -> None:
     net_values = _one_time_investment(n_years=5)
     assert np.all(net_values.values[1:] > 1e6)
 
@@ -216,7 +216,7 @@ def test_tax_is_withheld_monthly_and_stops_compounding(
 # --- Total values -----------------------------------------------------------
 
 
-def test_total_value_is_home_plus_investments_minus_remaining_debt():
+def test_total_value_is_home_plus_investments_minus_remaining_debt() -> None:
     results = calc_results(Config())
     assert results is not None
     total = results.total_values.values
@@ -235,7 +235,7 @@ def test_total_value_is_home_plus_investments_minus_remaining_debt():
     assert total[-1] == pytest.approx(expected_end)
 
 
-def test_loan_is_fully_repaid_at_the_end():
+def test_loan_is_fully_repaid_at_the_end() -> None:
     results = calc_results(Config())
     assert results is not None
     assert results.amortized_loan.values[0] < 0.0
