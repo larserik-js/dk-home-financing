@@ -54,7 +54,8 @@ class Config:
         default=2,
         metadata={
             "help": "Adults in the household (1 or 2); with 2, the equity tax"
-            " cutoff is shared (assumes married or a portfolio split evenly)"
+            " cutoff and the interest deduction limit are doubled (assumes"
+            " married, or investments and loan split evenly)"
         },
     )
 
@@ -262,9 +263,11 @@ class _MonthlyFunds(MonthlySequence):
         payment_schedule: PaymentSchedule,
         cash_after_loan: float,
         home_taxes: _HomeTaxes,
+        n_adults: int = 1,
     ) -> None:
         super().__init__(loan_duration)
         self._loan_duration = loan_duration
+        self._n_adults = n_adults
         self._init_net_income = init_net_income
         self._init_disposable_income = init_disposable_income
         self._debt_service_capacity_vals = (
@@ -283,8 +286,17 @@ class _MonthlyFunds(MonthlySequence):
         return debt_service_capacity_vals
 
     def _calc_interest_deduction_vals(self) -> FloatArray:
+        # The limit applies to the year's interest; the deduction is spread
+        # evenly over the year, as in the forskudsopgørelse.
         interest_vals = self._payment_schedule["interest_values"]
-        deduction_vals = tax.CAPITAL_TAX_RATE_NEG * interest_vals
+        yearly_interest_vals = self._monthly_to_yearly(interest_vals)
+        yearly_deduction_vals = tax.calc_bracket_taxes(
+            cutoff=self._n_adults * tax.INTEREST_DEDUCTION_CUTOFF,
+            low_rate=tax.INTEREST_DEDUCTION_RATE_BELOW_CUTOFF,
+            high_rate=tax.INTEREST_DEDUCTION_RATE_ABOVE_CUTOFF,
+            taxable_values=yearly_interest_vals,
+        )
+        deduction_vals = self._yearly_to_monthly(yearly_deduction_vals)
         return deduction_vals
 
     def _calc_values(self) -> FloatArray:
@@ -491,6 +503,7 @@ def calc_results(cfg: Config) -> Results | None:
         amortized_loan.payment_schedule,
         cash_after_loan,
         home_taxes,
+        cfg.n_adults,
     )
     if np.any(monthly_funds.values < 0.0):
         return None

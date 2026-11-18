@@ -6,7 +6,11 @@ from .typing_aliases import FloatArray
 _BUNDSKAT = 0.1201
 _KOMMUNESKAT = 0.2339  # For Copenhagen (2026)
 
-CAPITAL_TAX_RATE_NEG = _KOMMUNESKAT + 0.08
+# Value of the deduction for negative net capital income: kommuneskat,
+# plus 8 points on the first 50,000 per person (PSL § 11, not indexed).
+INTEREST_DEDUCTION_CUTOFF = 50_000
+INTEREST_DEDUCTION_RATE_BELOW_CUTOFF = _KOMMUNESKAT + 0.08
+INTEREST_DEDUCTION_RATE_ABOVE_CUTOFF = _KOMMUNESKAT
 CAPITAL_TAX_RATE = _BUNDSKAT + _KOMMUNESKAT
 EQUITY_TAX_RATE_LOW = 0.27
 EQUITY_TAX_RATE_HIGH = 0.42
