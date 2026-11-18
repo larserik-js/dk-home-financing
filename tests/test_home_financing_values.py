@@ -2,7 +2,9 @@ import numpy as np
 import pytest
 
 from dk_home_financing import home_financing, tax
+from dk_home_financing.amortization import PaymentSchedule
 from dk_home_financing.home_financing import Config, calc_results
+from dk_home_financing.typing_aliases import FloatArray
 
 
 def _yearly_home_tax(home_value: float) -> float:
@@ -78,6 +80,41 @@ def test_home_taxes_reduce_monthly_funds():
         with_cheap_home.monthly_funds.values[1]
         > with_default_home.monthly_funds.values[1]
     )
+
+
+# --- Interest deduction -----------------------------------------------------
+
+
+def _monthly_funds_values(monthly_interest: float) -> FloatArray:
+    # One year with interest only and no home taxes.
+    interest_values = np.full(12 + 1, monthly_interest)
+    interest_values[0] = 0.0
+    payment_schedule: PaymentSchedule = {
+        "principal_values": np.zeros(12 + 1),
+        "interest_values": interest_values,
+        "total_values": interest_values,
+    }
+    no_home = home_financing._HomeValues(1, 0.0, 0.0)
+    monthly_funds = home_financing._MonthlyFunds(
+        1,
+        50_000,
+        20_000,
+        payment_schedule,
+        0.0,
+        home_financing._HomeTaxes(1, no_home),
+    )
+    return monthly_funds.values
+
+
+@pytest.mark.xfail(strict=True, reason="The 8 points apply to all interest")
+def test_extra_interest_deduction_applies_only_up_to_the_limit() -> None:
+    # 240,000 of interest a year: kommuneskat on all of it, plus 8 points
+    # on the first 50,000 (PSL § 11), spread evenly over the months.
+    deduction_values = (
+        _monthly_funds_values(20_000.0) - _monthly_funds_values(0.0) + 20_000.0
+    )
+    expected_yearly = 0.2339 * 240_000 + 0.08 * 50_000
+    np.testing.assert_allclose(deduction_values[1:], expected_yearly / 12)
 
 
 # --- Net investment values --------------------------------------------------
