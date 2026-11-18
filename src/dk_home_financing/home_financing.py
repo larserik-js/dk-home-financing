@@ -292,47 +292,48 @@ class _NetFinancialValues(MonthlySequence):
         monthly_funds: FloatArray,
     ) -> None:
         super().__init__(n_years)
-        self._financial_return_rate = financial_return_rate
+        self._monthly_return_rate = np.exp(financial_return_rate / 12) - 1
         self._monthly_funds = monthly_funds
-        self._gross_returns = self._calc_gross_returns()
-        self._taxes = self._calc_taxes()
-        self._net_returns = self._calc_net_returns()
+        self._taxes = np.zeros_like(monthly_funds)
         self._values = self._calc_values()
 
-    def _calc_gross_returns(self) -> FloatArray:
-        gross_returns = np.zeros_like(self._monthly_funds)
+    @property
+    def taxes(self) -> FloatArray:
+        return self._taxes
 
-        for i in range(len(self._monthly_funds) - 1):
-            investment = self._monthly_funds[i]
-
-            if i == 0:
-                time_slice = self._ts
-            else:
-                time_slice = self._ts[:-i]
-            returns = investment * (
-                np.exp(self._financial_return_rate * time_slice) - 1
-            )
-            gross_returns[i:] += returns
-        return gross_returns
-
-    def _calc_taxes(self) -> FloatArray:
-        yearly_gains = np.diff(self._gross_returns[::12], prepend=0.0)
-        yearly_taxes = tax.calc_bracket_taxes(
+    @staticmethod
+    def _calc_yearly_tax(yearly_gain: float) -> float:
+        yearly_tax = tax.calc_bracket_taxes(
             cutoff=tax.EQUITY_TAX_CUTOFF,
             low_rate=tax.EQUITY_TAX_RATE_LOW,
             high_rate=tax.EQUITY_TAX_RATE_HIGH,
-            taxable_values=yearly_gains,
+            taxable_values=np.array([yearly_gain]),
         )
-        monthly_taxes = self._yearly_to_monthly(yearly_taxes)
-        return monthly_taxes
-
-    def _calc_net_returns(self) -> FloatArray:
-        net_returns = self._gross_returns - np.cumsum(self._taxes)
-        return net_returns
+        return float(yearly_tax[0])
 
     def _calc_values(self) -> FloatArray:
-        accumulated_monthly_funds = np.cumsum(self._monthly_funds)
-        values = accumulated_monthly_funds + self._net_returns
+        # Month by month: the value grows, the tax on the year's gain so
+        # far is withheld as it accrues (so it stops compounding), and the
+        # month's funds are added. The bracket resets each year.
+        values = np.zeros_like(self._monthly_funds)
+        values[0] = self._monthly_funds[0]
+        yearly_gain = 0.0
+        yearly_tax = 0.0
+        for month in range(1, len(values)):
+            if (month - 1) % 12 == 0:
+                yearly_gain = 0.0
+                yearly_tax = 0.0
+            gain = self._monthly_return_rate * values[month - 1]
+            yearly_gain += gain
+            new_yearly_tax = self._calc_yearly_tax(yearly_gain)
+            self._taxes[month] = new_yearly_tax - yearly_tax
+            yearly_tax = new_yearly_tax
+            values[month] = (
+                values[month - 1]
+                + gain
+                - self._taxes[month]
+                + self._monthly_funds[month]
+            )
         return values
 
 

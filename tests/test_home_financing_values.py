@@ -96,20 +96,25 @@ def test_net_values_never_fall_below_contributions():
     assert np.all(net_values.values[1:] > 1e6)
 
 
-def test_first_year_tax_is_bracket_tax_on_the_years_gain():
+def test_each_years_tax_is_bracket_tax_on_that_years_gain():
     net_values = _one_time_investment(n_years=2)
-    gain = 1e6 * (np.exp(0.07) - 1)
-    expected_tax = tax.calc_bracket_taxes(
-        cutoff=tax.EQUITY_TAX_CUTOFF,
-        low_rate=tax.EQUITY_TAX_RATE_LOW,
-        high_rate=tax.EQUITY_TAX_RATE_HIGH,
-        taxable_values=np.array([gain]),
-    )[0]
-    gross_value = 1e6 + gain
-    assert gross_value - net_values.values[12] == pytest.approx(expected_tax)
+    for year_end in (12, 24):
+        year_start = year_end - 12
+        year_tax = net_values.taxes[year_start + 1 : year_end + 1].sum()
+        year_gain = (
+            net_values.values[year_end]
+            - net_values.values[year_start]
+            + year_tax
+        )
+        expected_tax = tax.calc_bracket_taxes(
+            cutoff=tax.EQUITY_TAX_CUTOFF,
+            low_rate=tax.EQUITY_TAX_RATE_LOW,
+            high_rate=tax.EQUITY_TAX_RATE_HIGH,
+            taxable_values=np.array([year_gain]),
+        )[0]
+        assert year_tax == pytest.approx(expected_tax)
 
 
-@pytest.mark.xfail(strict=True, reason="Taxed money keeps compounding")
 def test_tax_is_withheld_monthly_and_stops_compounding(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
