@@ -61,9 +61,9 @@ def test_equity_tax_with_real_rates():
         high_rate=tax.EQUITY_TAX_RATE_HIGH,
         taxable_values=np.array([100_000.0]),
     )
-    expected = 0.27 * 67_500 + 0.42 * (100_000 - 67_500)
+    expected = 0.27 * 79_400 + 0.42 * (100_000 - 79_400)
     assert taxes[0] == pytest.approx(expected)
 
 
 def test_capital_tax_rate_combines_bundskat_and_kommuneskat():
-    assert tax.CAPITAL_TAX_RATE == pytest.approx(0.1201 + 0.235)
+    assert tax.CAPITAL_TAX_RATE == pytest.approx(0.1201 + 0.2339)

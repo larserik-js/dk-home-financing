@@ -100,11 +100,11 @@ def test_financial_return_rate_is_an_effective_annual_rate(
 
 
 def _one_time_investment(
-    n_years: int, n_adults: int = 1
+    n_years: int, n_adults: int = 1, amount: float = 1e6
 ) -> home_financing._NetFinancialValues:
-    # 1M invested in month 0 at 7 % a year, nothing after.
+    # Invested in month 0 at 7 % a year, nothing after.
     funds = np.zeros(12 * n_years + 1)
-    funds[0] = 1e6
+    funds[0] = amount
     return home_financing._NetFinancialValues(n_years, 0.07, funds, n_adults)
 
 
@@ -113,12 +113,15 @@ def test_net_values_never_fall_below_contributions():
     assert np.all(net_values.values[1:] > 1e6)
 
 
-# The yearly gain (~70,000) is above one adult's cutoff, but below two.
+# The yearly gain on 1.5M (~104,000) is above one adult's cutoff, but
+# below two.
 @pytest.mark.parametrize("n_adults", [1, 2])
 def test_each_years_tax_is_bracket_tax_on_that_years_gain(
     n_adults: int,
 ) -> None:
-    net_values = _one_time_investment(n_years=2, n_adults=n_adults)
+    net_values = _one_time_investment(
+        n_years=2, n_adults=n_adults, amount=1.5e6
+    )
     for year_end in (12, 24):
         year_start = year_end - 12
         year_tax = net_values.taxes[year_start + 1 : year_end + 1].sum()
