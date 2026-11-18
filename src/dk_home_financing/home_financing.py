@@ -242,7 +242,7 @@ class _HomeTaxes(MonthlySequence):
 
     def _calc_values(self) -> FloatArray:
         property_value_taxes = tax.calc_bracket_taxes(
-            cutoff=9_200_000,
+            cutoff=tax.EJENDOMSVAERDISKAT_CUTOFF,
             low_rate=tax.EJENDOMSVAERDISKAT_LOW,
             high_rate=tax.EJENDOMSVAERDISKAT_HIGH,
             taxable_values=self._taxable_property_vals,
