@@ -109,6 +109,20 @@ def test_first_year_tax_is_bracket_tax_on_the_years_gain():
     assert gross_value - net_values.values[12] == pytest.approx(expected_tax)
 
 
+@pytest.mark.xfail(strict=True, reason="Taxed money keeps compounding")
+def test_tax_is_withheld_monthly_and_stops_compounding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # With a flat rate, withholding the tax on each month's gain leaves
+    # the after-tax share of the gain to compound.
+    monkeypatch.setattr(tax, "EQUITY_TAX_CUTOFF", np.inf)
+    rate = tax.EQUITY_TAX_RATE_LOW
+    net_values = _one_time_investment(n_years=2)
+    monthly_net_growth = 1 + (1 - rate) * (np.exp(0.07 / 12) - 1)
+    expected = 1e6 * monthly_net_growth ** np.arange(12 * 2 + 1)
+    np.testing.assert_allclose(net_values.values, expected)
+
+
 # --- Total values -----------------------------------------------------------
 
 
