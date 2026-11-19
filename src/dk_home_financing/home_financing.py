@@ -296,6 +296,9 @@ class _MonthlyFunds(MonthlySequence):
         self._debt_service_capacity_vals = (
             net_income.values - disposable_income
         )
+        # Index 0 holds the initial conditions; the first month's income
+        # comes at index 1, like the first payment.
+        self._debt_service_capacity_vals[0] = 0.0
         self._payment_schedule = payment_schedule
         self._interest_deduction_vals = self._calc_interest_deduction_vals()
         self._cash_after_loan = cash_after_loan

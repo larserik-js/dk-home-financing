@@ -137,9 +137,9 @@ def test_cash_after_loan_is_invested_in_the_first_month(
     results: home_financing.Results,
 ) -> None:
     monthly_payment = results.amortized_loan.payment_schedule["total_values"]
-    # Month 0 has no payment, so its funds are the leftover cash plus the
-    # initial debt service capacity (net income - disposable income).
-    expected = (5_100_000 - 5e6 - DEFAULT_FEES) + (50_000 - 20_000)
+    # Month 0 holds the initial conditions: no payment and no income, so
+    # its funds are only the leftover cash.
+    expected = 5_100_000 - 5e6 - DEFAULT_FEES
     assert monthly_payment[0] == pytest.approx(0.0)
     assert results.monthly_funds.values[0] == pytest.approx(expected)
 
