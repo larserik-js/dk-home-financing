@@ -39,7 +39,7 @@ def test_every_config_field_has_a_default_and_help_text() -> None:
         {"home_price": 0.0},
         {"init_cash": -1.0},
         {"loan_amount": -1.0},
-        {"loan_duration": 0},
+        {"n_years": 0},
         {"interest_only_years": -1},
         {"loan_interest_rate": -0.01},
         {"inflation_rate": -1.0},
@@ -52,7 +52,7 @@ def test_config_rejects_out_of_range_values(invalid: dict[str, float]) -> None:
 
 def test_config_rejects_interest_only_years_not_below_duration() -> None:
     with pytest.raises(ValidationError, match="interest_only_years"):
-        Config(loan_duration=10, interest_only_years=10)
+        Config(n_years=10, interest_only_years=10)
 
 
 def test_config_rejects_unknown_fields() -> None:

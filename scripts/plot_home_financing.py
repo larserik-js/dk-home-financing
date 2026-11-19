@@ -63,7 +63,7 @@ def _print_info(cfg: Cfg, results: home_financing.Results) -> None:
     )
     print("- Each month, invest the residual household income).")
     print(
-        f"- Final net worth after {cfg.loan_duration} years: "
+        f"- Final net worth after {cfg.n_years} years: "
         + f"{results.total_values.values[-1]:.2f} DKK."
     )
 

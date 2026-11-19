@@ -55,14 +55,16 @@ class Config(BaseModel):
         " ECB's inflation target (the krone is pegged to the euro)",
     )
     loan_amount: float = Field(5e6, ge=0, description="The loan amount")
-    loan_duration: int = Field(
-        30, ge=1, description="The loan duration (in years)"
+    n_years: int = Field(
+        30,
+        ge=1,
+        description="Number of years simulated. The loan duration equals"
+        " this for now",
     )
     interest_only_years: int = Field(
         0,
         ge=0,
-        description="Number of interest-only years (less than the loan"
-        " duration)",
+        description="Number of interest-only years (less than n_years)",
     )
     loan_interest_rate: float = Field(
         0.04, ge=0, description="The nominal annual loan interest rate"
@@ -101,10 +103,8 @@ class Config(BaseModel):
 
     @model_validator(mode="after")
     def _check_interest_only_years(self) -> Self:
-        if self.interest_only_years >= self.loan_duration:
-            raise ValueError(
-                "interest_only_years must be less than loan_duration"
-            )
+        if self.interest_only_years >= self.n_years:
+            raise ValueError("interest_only_years must be less than n_years")
         return self
 
 
@@ -342,7 +342,7 @@ class _IndexedMonthlyAmounts(MonthlySequence):
 class _MonthlyFunds(MonthlySequence):
     def __init__(
         self,
-        loan_duration: int,
+        n_years: int,
         net_income: _IndexedMonthlyAmounts,
         living_expenses: _IndexedMonthlyAmounts,
         payment_schedule: PaymentSchedule,
@@ -350,8 +350,8 @@ class _MonthlyFunds(MonthlySequence):
         home_taxes: _HomeTaxes,
         n_adults: int = 1,
     ) -> None:
-        super().__init__(loan_duration)
-        self._loan_duration = loan_duration
+        super().__init__(n_years)
+        self._n_years = n_years
         self._n_adults = n_adults
         # Both are zero at index 0 (the initial conditions); the first
         # month's income and expenses come at index 1, like the first
@@ -600,7 +600,8 @@ def calc_results(cfg: Config) -> Results | None:
     amortized_loan = AmortizedLoan(
         realkredit_loan.init_principal,
         realkredit_loan.interest_rate_with_bidrag,
-        cfg.loan_duration,
+        # The loan runs for the whole simulation for now.
+        loan_duration=cfg.n_years,
         n_interest_only_years=cfg.interest_only_years,
     )
     cash_after_loan = _calc_cash_after_loan(cfg.init_cash, realkredit_loan)
@@ -609,20 +610,20 @@ def calc_results(cfg: Config) -> Results | None:
         return None
 
     home_values = _HomeValues(
-        cfg.loan_duration, cfg.home_price, cfg.home_appreciation_rate
+        cfg.n_years, cfg.home_price, cfg.home_appreciation_rate
     )
     home_taxes = _HomeTaxes(
-        cfg.loan_duration, home_values, cfg.national_home_price_growth_rate
+        cfg.n_years, home_values, cfg.national_home_price_growth_rate
     )
 
     net_income = _IndexedMonthlyAmounts(
-        cfg.loan_duration, cfg.init_net_monthly_income, cfg.wage_growth_rate
+        cfg.n_years, cfg.init_net_monthly_income, cfg.wage_growth_rate
     )
     living_expenses = _IndexedMonthlyAmounts(
-        cfg.loan_duration, cfg.init_monthly_living_expenses, cfg.inflation_rate
+        cfg.n_years, cfg.init_monthly_living_expenses, cfg.inflation_rate
     )
     monthly_funds = _MonthlyFunds(
-        cfg.loan_duration,
+        cfg.n_years,
         net_income,
         living_expenses,
         amortized_loan.payment_schedule,
@@ -631,7 +632,7 @@ def calc_results(cfg: Config) -> Results | None:
         cfg.n_adults,
     )
     net_investment_values = _NetFinancialValues(
-        cfg.loan_duration,
+        cfg.n_years,
         cfg.financial_return_rate,
         monthly_funds.values,
         cfg.equity_tax_cutoff_growth_rate,
