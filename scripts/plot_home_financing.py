@@ -19,11 +19,13 @@ def _params_from_cli() -> Cfg:
     parser = argparse.ArgumentParser()
 
     for name, field in Cfg.model_fields.items():
+        # argparse %-formats help strings; escape the literal %.
+        description = field.description or ""
         parser.add_argument(
             f"--{name}",
             type=_arg_type(field.annotation),
             default=field.default,
-            help=field.description,
+            help=description.replace("%", "%%"),
         )
 
     args = parser.parse_args()

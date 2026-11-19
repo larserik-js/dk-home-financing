@@ -5,7 +5,6 @@ import pytest
 import plot_home_financing
 
 
-@pytest.mark.xfail(strict=True)
 def test_help_lists_the_config_fields(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
