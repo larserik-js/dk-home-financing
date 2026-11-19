@@ -45,7 +45,8 @@ def _make_configs(
 
 def _get_final_val(cfg: home_financing.Config) -> float:
     results = home_financing.calc_results(cfg)
-    if results is not None:
+    # Shortfalls count as not affordable here, as before.
+    if results is not None and results.first_shortfall_month is None:
         final_val = results.total_values.values[-1]
     else:
         final_val = np.nan

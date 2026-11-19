@@ -149,6 +149,19 @@ def test_no_results_when_cash_does_not_cover_down_payment_and_fees() -> None:
     assert calc_results(cfg) is None
 
 
-def test_no_results_when_income_does_not_cover_monthly_payments() -> None:
-    cfg = Config(init_net_monthly_income=25_000)
-    assert calc_results(cfg) is None
+def test_shortfall_from_the_first_month_when_income_is_too_low() -> None:
+    # 5,000 a month after living expenses cannot cover the payment.
+    results = calc_results(Config(init_net_monthly_income=25_000))
+    assert results is not None
+    assert results.first_shortfall_month == 1
+
+
+def test_no_shortfall_when_funds_stay_positive() -> None:
+    results = calc_results(Config(init_net_monthly_income=100_000))
+    assert results is not None
+    assert results.first_shortfall_month is None
+
+
+def test_first_shortfall_month_is_the_first_negative_month() -> None:
+    monthly_funds = np.array([100.0, 5.0, -1.0, 3.0, -2.0])
+    assert home_financing._first_shortfall_month(monthly_funds) == 2

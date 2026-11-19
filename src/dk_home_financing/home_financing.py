@@ -542,9 +542,27 @@ class Results:
     monthly_funds: _MonthlyFunds
     net_investment_values: _NetFinancialValues
     total_values: TotalValues
+    # The first month whose funds are negative (an index into the monthly
+    # sequences), or None. Shortfalls are subtracted from the investments
+    # as they are, so values from that month on are rough: withdrawals
+    # are not taxed, and a negative investment value grows like a loan at
+    # the financial return rate.
+    first_shortfall_month: int | None
+
+
+def _first_shortfall_month(monthly_funds: FloatArray) -> int | None:
+    shortfall_months = np.flatnonzero(monthly_funds < 0.0)
+    if shortfall_months.size == 0:
+        return None
+    return int(shortfall_months[0])
 
 
 def calc_results(cfg: Config) -> Results | None:
+    """Return None if the cash does not cover the down payment and fees.
+
+    Monthly shortfalls later on do not stop the calculation; see
+    `Results.first_shortfall_month`.
+    """
     realkredit_loan = _RealkreditLoan(
         cfg.loan_amount, cfg.home_price, cfg.loan_interest_rate
     )
@@ -581,9 +599,6 @@ def calc_results(cfg: Config) -> Results | None:
         home_taxes,
         cfg.n_adults,
     )
-    if np.any(monthly_funds.values < 0.0):
-        return None
-
     net_investment_values = _NetFinancialValues(
         cfg.loan_duration,
         cfg.financial_return_rate,
@@ -601,6 +616,7 @@ def calc_results(cfg: Config) -> Results | None:
         monthly_funds=monthly_funds,
         net_investment_values=net_investment_values,
         total_values=total_values,
+        first_shortfall_month=_first_shortfall_month(monthly_funds.values),
     )
 
     return results

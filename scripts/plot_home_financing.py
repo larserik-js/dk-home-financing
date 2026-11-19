@@ -65,11 +65,18 @@ def _main() -> None:
     results = home_financing.calc_results(cfg)
     if results is None:
         sys.exit(
-            "Not affordable: the cash after the down payment and fees, or "
-            "the monthly funds, would go negative."
+            "Not affordable: the cash does not cover the down payment and "
+            "fees."
         )
 
     _print_info(cfg, results)
+    if results.first_shortfall_month is not None:
+        print(
+            "- Warning: the monthly funds go negative from month "
+            f"{results.first_shortfall_month} (year "
+            f"{(results.first_shortfall_month - 1) // 12 + 1}); later "
+            "values are rough."
+        )
 
     fig = home_financing.plot(results)
 
