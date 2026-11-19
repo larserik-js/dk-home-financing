@@ -27,10 +27,13 @@ class Config:
     init_net_monthly_income: float = field(
         default=50_000, metadata={"help": "Net monthly household income"}
     )
-    init_monthly_disposable_income: float = field(
+    init_monthly_living_expenses: float = field(
         default=20_000,
         metadata={
-            "help": "Required monthly disposable income (fixed; not indexed)"
+            "help": "Monthly household spending, excluding mortgage payments"
+            " and home taxes: the rådighedsbeløb (what banks require to be"
+            " left after housing costs) plus any other non-housing fixed"
+            " expenses (fixed; not indexed)"
         },
     )
     wage_growth_rate: float = field(
@@ -300,7 +303,7 @@ class _MonthlyFunds(MonthlySequence):
         self,
         loan_duration: int,
         net_income: _NetIncome,
-        disposable_income: float,
+        living_expenses: float,
         payment_schedule: PaymentSchedule,
         cash_after_loan: float,
         home_taxes: _HomeTaxes,
@@ -309,9 +312,7 @@ class _MonthlyFunds(MonthlySequence):
         super().__init__(loan_duration)
         self._loan_duration = loan_duration
         self._n_adults = n_adults
-        self._debt_service_capacity_vals = (
-            net_income.values - disposable_income
-        )
+        self._debt_service_capacity_vals = net_income.values - living_expenses
         # Index 0 holds the initial conditions; the first month's income
         # comes at index 1, like the first payment.
         self._debt_service_capacity_vals[0] = 0.0
@@ -538,7 +539,7 @@ def calc_results(cfg: Config) -> Results | None:
     monthly_funds = _MonthlyFunds(
         cfg.loan_duration,
         net_income,
-        cfg.init_monthly_disposable_income,
+        cfg.init_monthly_living_expenses,
         amortized_loan.payment_schedule,
         cash_after_loan,
         home_taxes,
