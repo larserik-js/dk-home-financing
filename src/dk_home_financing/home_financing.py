@@ -547,6 +547,15 @@ def plot(results: "Results") -> Figure:
         _TotalValuesArtist(results.total_values),
     ]
 
+    if results.first_shortfall_month is not None:
+        # Monthly time points are in years: month m is at m / 12.
+        ax.axvline(
+            results.first_shortfall_month / 12,
+            color="grey",
+            linestyle="--",
+            label="First shortfall",
+        )
+
     _plot_and_format(ax, artists)
 
     return fig

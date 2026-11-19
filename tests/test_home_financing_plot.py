@@ -2,6 +2,7 @@ from collections.abc import Iterator
 
 import matplotlib
 import matplotlib.pyplot as plt
+import numpy as np
 import pytest
 from matplotlib.figure import Figure
 
@@ -33,3 +34,20 @@ def test_plot_draws_one_line_per_value_sequence(fig: Figure) -> None:
         "Loan value",
         "Total value",
     ]
+
+
+def test_plot_marks_the_first_shortfall_month() -> None:
+    # Income too low to cover the payment: the shortfall starts in month 1.
+    results = calc_results(Config(init_net_monthly_income=25_000))
+    assert results is not None
+    fig = home_financing.plot(results)
+    shortfall_lines = [
+        line
+        for line in fig.axes[0].get_lines()
+        if line.get_label() == "First shortfall"
+    ]
+    plt.close(fig)
+    assert len(shortfall_lines) == 1
+    np.testing.assert_allclose(
+        np.asarray(shortfall_lines[0].get_xdata(), dtype=float), 1 / 12
+    )
