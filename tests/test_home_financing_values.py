@@ -82,6 +82,22 @@ def test_home_taxes_reduce_monthly_funds() -> None:
     )
 
 
+# --- Monthly funds ----------------------------------------------------------
+
+
+@pytest.mark.xfail(strict=True, reason="Month 0 includes a month of income")
+def test_initial_funds_are_only_the_cash_left_after_the_loan() -> None:
+    # Index 0 holds the initial conditions; the first month's income and
+    # expenses come at index 1.
+    cfg = Config()
+    results = calc_results(cfg)
+    assert results is not None
+    cash_after_loan = home_financing._calc_cash_after_loan(
+        cfg.init_cash, results.realkredit_loan
+    )
+    assert results.monthly_funds.values[0] == pytest.approx(cash_after_loan)
+
+
 # --- Interest deduction -----------------------------------------------------
 
 
