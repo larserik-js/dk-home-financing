@@ -271,38 +271,38 @@ class _HomeTaxes(MonthlySequence):
         return monthly_taxes
 
 
-class _NetIncome(MonthlySequence):
-    """Monthly net household income.
+class _IndexedMonthlyAmounts(MonthlySequence):
+    """A monthly amount (e.g. income) that is indexed once a year.
 
-    Assumes that income grows by the constant `wage_growth_rate`, with one
-    raise at the start of each simulated year (flat within a year). Index
-    0 holds the initial conditions, so it has no income.
+    Assumes that the amount grows by a constant `growth_rate`, with one
+    step at the start of each simulated year (flat within a year). Index
+    0 holds the initial conditions, so it has no amount.
     """
 
     def __init__(
         self,
         n_years: int,
-        init_net_income: float,
-        wage_growth_rate: float,
+        init_monthly_amount: float,
+        growth_rate: float,
     ) -> None:
         super().__init__(n_years)
         self._n_years = n_years
-        self._init_net_income = init_net_income
-        self._wage_growth_rate = wage_growth_rate
+        self._init_monthly_amount = init_monthly_amount
+        self._growth_rate = growth_rate
         self._values = self._calc_values()
 
     def _calc_values(self) -> FloatArray:
-        yearly_income_vals = 12 * index_amounts(
-            self._init_net_income, self._wage_growth_rate, self._n_years
+        yearly_vals = 12 * index_amounts(
+            self._init_monthly_amount, self._growth_rate, self._n_years
         )
-        return self._yearly_to_monthly(self._prepend_zero(yearly_income_vals))
+        return self._yearly_to_monthly(self._prepend_zero(yearly_vals))
 
 
 class _MonthlyFunds(MonthlySequence):
     def __init__(
         self,
         loan_duration: int,
-        net_income: _NetIncome,
+        net_income: _IndexedMonthlyAmounts,
         living_expenses: float,
         payment_schedule: PaymentSchedule,
         cash_after_loan: float,
@@ -533,7 +533,7 @@ def calc_results(cfg: Config) -> Results | None:
     )
     home_taxes = _HomeTaxes(cfg.loan_duration, home_values)
 
-    net_income = _NetIncome(
+    net_income = _IndexedMonthlyAmounts(
         cfg.loan_duration, cfg.init_net_monthly_income, cfg.wage_growth_rate
     )
     monthly_funds = _MonthlyFunds(
