@@ -61,6 +61,15 @@ class Config:
         default=0.07,
         metadata={"help": "The effective annual home appreciation rate"},
     )
+    national_home_price_growth_rate: float = field(
+        default=0.03,
+        metadata={
+            "help": "The effective annual growth rate of national home"
+            " prices, which the ejendomsværdiskat cutoff follows (applied"
+            " once a year; the local home_appreciation_rate can differ)."
+            " Default 3 %: an assumption, not taken from a source"
+        },
+    )
     financial_return_rate: float = field(
         default=0.07,
         metadata={"help": "The effective annual financial return rate"},
@@ -228,9 +237,21 @@ class _HomeValues(YearlySequence):
 
 
 class _HomeTaxes(MonthlySequence):
-    def __init__(self, n_years: int, home_values: _HomeValues) -> None:
+    def __init__(
+        self,
+        n_years: int,
+        home_values: _HomeValues,
+        national_home_price_growth_rate: float,
+    ) -> None:
         super().__init__(n_years)
         self._home_vals = home_values.values
+        # Same time points as the home values: the base cutoff is the
+        # value at t = 0, and year k is taxed with the cutoff at its end.
+        self._ejendomsvaerdiskat_cutoff_vals = index_amounts(
+            tax.EJENDOMSVAERDISKAT_CUTOFF,
+            national_home_price_growth_rate,
+            n_years + 1,
+        )
         self._public_assessment_vals = self._get_public_assessment_vals()
         self._land_vals = self._get_land_vals()
         self._carefulness_rate = 0.8
@@ -260,7 +281,7 @@ class _HomeTaxes(MonthlySequence):
 
     def _calc_values(self) -> FloatArray:
         property_value_taxes = tax.calc_bracket_taxes(
-            cutoff=tax.EJENDOMSVAERDISKAT_CUTOFF,
+            cutoff=self._ejendomsvaerdiskat_cutoff_vals,
             low_rate=tax.EJENDOMSVAERDISKAT_LOW,
             high_rate=tax.EJENDOMSVAERDISKAT_HIGH,
             taxable_values=self._taxable_property_vals,
@@ -531,7 +552,9 @@ def calc_results(cfg: Config) -> Results | None:
     home_values = _HomeValues(
         cfg.loan_duration, cfg.home_price, cfg.home_appreciation_rate
     )
-    home_taxes = _HomeTaxes(cfg.loan_duration, home_values)
+    home_taxes = _HomeTaxes(
+        cfg.loan_duration, home_values, cfg.national_home_price_growth_rate
+    )
 
     net_income = _IndexedMonthlyAmounts(
         cfg.loan_duration, cfg.init_net_monthly_income, cfg.wage_growth_rate
