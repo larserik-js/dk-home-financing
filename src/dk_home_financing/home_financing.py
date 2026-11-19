@@ -14,6 +14,7 @@ from .sequences import (
     PointSequence,
 )
 from . import tax
+from .indexation import index_amounts
 from .typing_aliases import FloatArray
 
 
@@ -27,7 +28,18 @@ class Config:
         default=50_000, metadata={"help": "Net monthly household income"}
     )
     init_monthly_disposable_income: float = field(
-        default=20_000, metadata={"help": "Required monthly disposable income"}
+        default=20_000,
+        metadata={
+            "help": "Required monthly disposable income (fixed; not indexed)"
+        },
+    )
+    wage_growth_rate: float = field(
+        default=0.03,
+        metadata={
+            "help": "The effective annual growth rate of net income, applied"
+            " once a year. Default 3 %: an assumed long-run Danish nominal"
+            " wage growth, not taken from a source"
+        },
     )
     loan_amount: float = field(
         default=5e6, metadata={"help": "The loan amount"}
@@ -257,26 +269,30 @@ class _HomeTaxes(MonthlySequence):
 
 
 class _NetIncome(MonthlySequence):
+    """Monthly net household income.
+
+    Assumes that income grows by the constant `wage_growth_rate`, with one
+    raise at the start of each simulated year (flat within a year). Index
+    0 holds the initial conditions, so it has no income.
+    """
+
     def __init__(
         self,
         n_years: int,
         init_net_income: float,
-        init_disposable_income: float,
+        wage_growth_rate: float,
     ) -> None:
         super().__init__(n_years)
+        self._n_years = n_years
         self._init_net_income = init_net_income
-        self._init_disposable_income = init_disposable_income
+        self._wage_growth_rate = wage_growth_rate
         self._values = self._calc_values()
 
     def _calc_values(self) -> FloatArray:
-        # Assumes a linear increase of 10 % per year of the initial debt
-        # service capacity (net income minus the required disposable
-        # income), which stays fixed.
-        yearly_increase = (
-            self._init_net_income - self._init_disposable_income
-        ) / 10
-        net_income_vals = self._init_net_income + yearly_increase * self._ts
-        return net_income_vals
+        yearly_income_vals = 12 * index_amounts(
+            self._init_net_income, self._wage_growth_rate, self._n_years
+        )
+        return self._yearly_to_monthly(self._prepend_zero(yearly_income_vals))
 
 
 class _MonthlyFunds(MonthlySequence):
@@ -517,9 +533,7 @@ def calc_results(cfg: Config) -> Results | None:
     home_taxes = _HomeTaxes(cfg.loan_duration, home_values)
 
     net_income = _NetIncome(
-        cfg.loan_duration,
-        cfg.init_net_monthly_income,
-        cfg.init_monthly_disposable_income,
+        cfg.loan_duration, cfg.init_net_monthly_income, cfg.wage_growth_rate
     )
     monthly_funds = _MonthlyFunds(
         cfg.loan_duration,

@@ -82,6 +82,24 @@ def test_home_taxes_reduce_monthly_funds() -> None:
     )
 
 
+# --- Net income -------------------------------------------------------------
+
+
+def test_net_income_starts_with_no_income_at_index_0() -> None:
+    net_income = home_financing._NetIncome(2, 50_000, 0.03)
+    assert net_income.values[0] == pytest.approx(0.0)
+
+
+def test_net_income_is_flat_within_the_first_year() -> None:
+    net_income = home_financing._NetIncome(2, 50_000, 0.03)
+    np.testing.assert_allclose(net_income.values[1:13], 50_000)
+
+
+def test_net_income_grows_by_the_wage_growth_rate_each_year() -> None:
+    net_income = home_financing._NetIncome(2, 50_000, 0.03)
+    np.testing.assert_allclose(net_income.values[13:25], 50_000 * 1.03)
+
+
 # --- Interest deduction -----------------------------------------------------
 
 
@@ -99,7 +117,7 @@ def _monthly_funds_values(
     no_home = home_financing._HomeValues(1, 0.0, 0.0)
     monthly_funds = home_financing._MonthlyFunds(
         1,
-        home_financing._NetIncome(1, 50_000, 20_000),
+        home_financing._NetIncome(1, 50_000, 0.0),
         20_000,
         payment_schedule,
         0.0,
