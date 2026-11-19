@@ -14,7 +14,9 @@ INTEREST_DEDUCTION_RATE_ABOVE_CUTOFF = _KOMMUNESKAT
 CAPITAL_TAX_RATE = _BUNDSKAT + _KOMMUNESKAT
 EQUITY_TAX_RATE_LOW = 0.27
 EQUITY_TAX_RATE_HIGH = 0.42
-EQUITY_TAX_CUTOFF = 79_400  # Per person (2026)
+# Per person (2026). The model indexes it yearly by
+# Config.equity_tax_cutoff_growth_rate.
+EQUITY_TAX_CUTOFF = 79_400
 
 GRUNDSKYLD = 0.0051  # For Copenhagen (2026)
 

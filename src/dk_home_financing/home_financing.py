@@ -69,6 +69,14 @@ class Config:
         default=0.07,
         metadata={"help": "The effective annual home appreciation rate"},
     )
+    equity_tax_cutoff_growth_rate: float = field(
+        default=0.03,
+        metadata={
+            "help": "The effective annual growth rate of the national equity"
+            " tax cutoff (applied once a year). Default 3 %: an assumption,"
+            " not taken from a source"
+        },
+    )
     national_home_price_growth_rate: float = field(
         default=0.03,
         metadata={
@@ -384,10 +392,18 @@ class _NetFinancialValues(MonthlySequence):
         n_years: int,
         financial_return_rate: float,
         monthly_funds: FloatArray,
+        equity_tax_cutoff_growth_rate: float,
         n_adults: int = 1,
     ) -> None:
         super().__init__(n_years)
-        self._equity_tax_cutoff = n_adults * tax.EQUITY_TAX_CUTOFF
+        # Simulated year 0 uses the base cutoff (like income, unlike the
+        # ejendomsværdiskat cutoff, which follows the home values' time
+        # points).
+        self._equity_tax_cutoff_vals = index_amounts(
+            n_adults * tax.EQUITY_TAX_CUTOFF,
+            equity_tax_cutoff_growth_rate,
+            n_years,
+        )
         self._monthly_return_rate = (1 + financial_return_rate) ** (1 / 12) - 1
         self._monthly_funds = monthly_funds
         self._taxes = np.zeros_like(monthly_funds)
@@ -397,9 +413,9 @@ class _NetFinancialValues(MonthlySequence):
     def taxes(self) -> FloatArray:
         return self._taxes
 
-    def _calc_yearly_tax(self, yearly_gain: float) -> float:
+    def _calc_yearly_tax(self, yearly_gain: float, year: int) -> float:
         yearly_tax = tax.calc_bracket_taxes(
-            cutoff=self._equity_tax_cutoff,
+            cutoff=float(self._equity_tax_cutoff_vals[year]),
             low_rate=tax.EQUITY_TAX_RATE_LOW,
             high_rate=tax.EQUITY_TAX_RATE_HIGH,
             taxable_values=np.array([yearly_gain]),
@@ -420,7 +436,9 @@ class _NetFinancialValues(MonthlySequence):
                 yearly_tax = 0.0
             gain = self._monthly_return_rate * values[month - 1]
             yearly_gain += gain
-            new_yearly_tax = self._calc_yearly_tax(yearly_gain)
+            new_yearly_tax = self._calc_yearly_tax(
+                yearly_gain, (month - 1) // 12
+            )
             self._taxes[month] = new_yearly_tax - yearly_tax
             yearly_tax = new_yearly_tax
             values[month] = (
@@ -603,6 +621,7 @@ def calc_results(cfg: Config) -> Results | None:
         cfg.loan_duration,
         cfg.financial_return_rate,
         monthly_funds.values,
+        cfg.equity_tax_cutoff_growth_rate,
         cfg.n_adults,
     )
 

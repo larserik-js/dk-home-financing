@@ -180,7 +180,7 @@ def test_extra_interest_deduction_applies_only_up_to_the_limit(
 
 def test_no_returns_and_no_taxes_at_zero_return_rate() -> None:
     funds = np.full(12 * 2 + 1, 1000.0)
-    net_values = home_financing._NetFinancialValues(2, 0.0, funds)
+    net_values = home_financing._NetFinancialValues(2, 0.0, funds, 0.0)
     np.testing.assert_allclose(net_values.values, np.cumsum(funds))
 
 
@@ -195,12 +195,17 @@ def test_financial_return_rate_is_an_effective_annual_rate(
 
 
 def _one_time_investment(
-    n_years: int, n_adults: int = 1, amount: float = 1e6
+    n_years: int,
+    n_adults: int = 1,
+    amount: float = 1e6,
+    cutoff_growth_rate: float = 0.0,
 ) -> home_financing._NetFinancialValues:
     # Invested in month 0 at 7 % a year, nothing after.
     funds = np.zeros(12 * n_years + 1)
     funds[0] = amount
-    return home_financing._NetFinancialValues(n_years, 0.07, funds, n_adults)
+    return home_financing._NetFinancialValues(
+        n_years, 0.07, funds, cutoff_growth_rate, n_adults
+    )
 
 
 def test_net_values_never_fall_below_contributions() -> None:
@@ -211,14 +216,24 @@ def test_net_values_never_fall_below_contributions() -> None:
 # The yearly gain on 1.5M (~104,000) is above one adult's cutoff, but
 # below two.
 @pytest.mark.parametrize("n_adults", [1, 2])
+@pytest.mark.parametrize("cutoff_growth_rate", [0.0, 0.03])
 def test_each_years_tax_is_bracket_tax_on_that_years_gain(
-    n_adults: int,
+    n_adults: int, cutoff_growth_rate: float
 ) -> None:
     net_values = _one_time_investment(
-        n_years=2, n_adults=n_adults, amount=1.5e6
+        n_years=2,
+        n_adults=n_adults,
+        amount=1.5e6,
+        cutoff_growth_rate=cutoff_growth_rate,
     )
     for year_end in (12, 24):
         year_start = year_end - 12
+        # The first simulated year uses the base cutoff.
+        cutoff = (
+            n_adults
+            * tax.EQUITY_TAX_CUTOFF
+            * (1 + cutoff_growth_rate) ** (year_start // 12)
+        )
         year_tax = net_values.taxes[year_start + 1 : year_end + 1].sum()
         year_gain = (
             net_values.values[year_end]
@@ -226,7 +241,7 @@ def test_each_years_tax_is_bracket_tax_on_that_years_gain(
             + year_tax
         )
         expected_tax = tax.calc_bracket_taxes(
-            cutoff=n_adults * tax.EQUITY_TAX_CUTOFF,
+            cutoff=cutoff,
             low_rate=tax.EQUITY_TAX_RATE_LOW,
             high_rate=tax.EQUITY_TAX_RATE_HIGH,
             taxable_values=np.array([year_gain]),
