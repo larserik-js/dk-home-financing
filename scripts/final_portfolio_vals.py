@@ -1,6 +1,5 @@
 from itertools import product
 from concurrent.futures import ProcessPoolExecutor
-import pathlib
 
 import matplotlib.pyplot as plt
 from matplotlib import ticker
@@ -66,17 +65,10 @@ def _worker(cfg: home_financing.Config) -> dict[str, float]:
     return table_row
 
 
-def _get_df(
-    configs: list[home_financing.Config], cache_path: pathlib.Path
-) -> pd.DataFrame:
-    if cache_path.exists():
-        df = pd.read_parquet(cache_path)
-    else:
-        with ProcessPoolExecutor() as ex:
-            rows = list(ex.map(_worker, configs))
-            df = pd.DataFrame(rows)
-        df.to_parquet(cache_path)
-    return df
+def _get_df(configs: list[home_financing.Config]) -> pd.DataFrame:
+    with ProcessPoolExecutor() as ex:
+        rows = list(ex.map(_worker, configs))
+    return pd.DataFrame(rows)
 
 
 def _plot_by_loan_amounts(
@@ -197,8 +189,7 @@ def _main() -> None:
         home_appreciation_rates,
     )
 
-    cache_path = output.cache_path("final_portfolio_vals.parquet")
-    df = _get_df(configs, cache_path)
+    df = _get_df(configs)
 
     df.to_csv(output.file_path("final_portfolio_vals.csv"))
 

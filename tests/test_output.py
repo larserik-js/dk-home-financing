@@ -9,12 +9,6 @@ def test_file_path_is_under_base_dir(tmp_path: Path) -> None:
     assert path == tmp_path / "plot.pdf"
 
 
-def test_cache_path_is_in_cache_subdir(tmp_path: Path) -> None:
-    output = OutputManager(base_dir=str(tmp_path))
-    path = output.cache_path("data.pkl")
-    assert path == tmp_path / "cache" / "data.pkl"
-
-
 def test_file_path_creates_parent_dirs_but_not_the_file(
     tmp_path: Path,
 ) -> None:
@@ -22,12 +16,6 @@ def test_file_path_creates_parent_dirs_but_not_the_file(
     path = output.file_path("plot.pdf")
     assert path.parent.is_dir()
     assert not path.exists()
-
-
-def test_cache_path_creates_cache_dir(tmp_path: Path) -> None:
-    output = OutputManager(base_dir=str(tmp_path))
-    path = output.cache_path("data.pkl")
-    assert path.parent.is_dir()
 
 
 def test_requesting_a_path_twice_does_not_fail(tmp_path: Path) -> None:

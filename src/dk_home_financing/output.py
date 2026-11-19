@@ -11,6 +11,3 @@ class OutputManager:
 
     def file_path(self, filename: str) -> Path:
         return self._prepare(self._base_dir / filename)
-
-    def cache_path(self, filename: str) -> Path:
-        return self._prepare(self._base_dir / "cache" / filename)
