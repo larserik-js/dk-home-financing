@@ -99,7 +99,7 @@ def _monthly_funds_values(
     no_home = home_financing._HomeValues(1, 0.0, 0.0)
     monthly_funds = home_financing._MonthlyFunds(
         1,
-        50_000,
+        home_financing._NetIncome(1, 50_000, 20_000),
         20_000,
         payment_schedule,
         0.0,

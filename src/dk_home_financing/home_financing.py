@@ -256,12 +256,35 @@ class _HomeTaxes(MonthlySequence):
         return monthly_taxes
 
 
+class _NetIncome(MonthlySequence):
+    def __init__(
+        self,
+        n_years: int,
+        init_net_income: float,
+        init_disposable_income: float,
+    ) -> None:
+        super().__init__(n_years)
+        self._init_net_income = init_net_income
+        self._init_disposable_income = init_disposable_income
+        self._values = self._calc_values()
+
+    def _calc_values(self) -> FloatArray:
+        # Assumes a linear increase of 10 % per year of the initial debt
+        # service capacity (net income minus the required disposable
+        # income), which stays fixed.
+        yearly_increase = (
+            self._init_net_income - self._init_disposable_income
+        ) / 10
+        net_income_vals = self._init_net_income + yearly_increase * self._ts
+        return net_income_vals
+
+
 class _MonthlyFunds(MonthlySequence):
     def __init__(
         self,
         loan_duration: int,
-        init_net_income: float,
-        init_disposable_income: float,
+        net_income: _NetIncome,
+        disposable_income: float,
         payment_schedule: PaymentSchedule,
         cash_after_loan: float,
         home_taxes: _HomeTaxes,
@@ -270,22 +293,14 @@ class _MonthlyFunds(MonthlySequence):
         super().__init__(loan_duration)
         self._loan_duration = loan_duration
         self._n_adults = n_adults
-        self._init_net_income = init_net_income
-        self._init_disposable_income = init_disposable_income
         self._debt_service_capacity_vals = (
-            self._calc_debt_service_capacity_vals()
+            net_income.values - disposable_income
         )
         self._payment_schedule = payment_schedule
         self._interest_deduction_vals = self._calc_interest_deduction_vals()
         self._cash_after_loan = cash_after_loan
         self._taxes = home_taxes.values
         self._values = self._calc_values()
-
-    def _calc_debt_service_capacity_vals(self) -> FloatArray:
-        init_val = self._init_net_income - self._init_disposable_income
-        # Assumes linear increase
-        debt_service_capacity_vals = init_val + (init_val / 10) * self._ts
-        return debt_service_capacity_vals
 
     def _calc_interest_deduction_vals(self) -> FloatArray:
         # The limit applies to the year's interest; the deduction is spread
@@ -498,9 +513,14 @@ def calc_results(cfg: Config) -> Results | None:
     )
     home_taxes = _HomeTaxes(cfg.loan_duration, home_values)
 
-    monthly_funds = _MonthlyFunds(
+    net_income = _NetIncome(
         cfg.loan_duration,
         cfg.init_net_monthly_income,
+        cfg.init_monthly_disposable_income,
+    )
+    monthly_funds = _MonthlyFunds(
+        cfg.loan_duration,
+        net_income,
         cfg.init_monthly_disposable_income,
         amortized_loan.payment_schedule,
         cash_after_loan,
