@@ -1,0 +1,22 @@
+"""Projection of amounts into future years.
+
+Assumption: an indexed amount grows by one constant effective annual
+rate, compounded yearly from year 0. Year 0 is the first simulated year,
+not a calendar year. Real indexation rules (adjustment intervals, lags,
+rounding) are not modeled; each caller chooses and documents the rate
+that stands in for the index its amount follows.
+"""
+
+import numpy as np
+
+from .typing_aliases import FloatArray
+
+
+def index_amounts(
+    base_amount: float, growth_rate: float, n_years: int
+) -> FloatArray:
+    """Return the amount for each of the years 0 to n_years - 1."""
+    growth_factors = np.power(
+        1.0 + growth_rate, np.arange(n_years), dtype=np.float64
+    )
+    return base_amount * growth_factors
