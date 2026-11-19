@@ -1,7 +1,6 @@
-from dataclasses import fields
-
 import numpy as np
 import pytest
+from pydantic import ValidationError
 
 from dk_home_financing import home_financing
 from dk_home_financing.home_financing import Config, calc_results
@@ -29,9 +28,36 @@ def results() -> home_financing.Results:
 
 
 def test_every_config_field_has_a_default_and_help_text() -> None:
-    for f in fields(Config):
-        assert f.default is not None, f.name
-        assert f.metadata.get("help"), f.name
+    for name, field in Config.model_fields.items():
+        assert field.default is not None, name
+        assert field.description, name
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"home_price": 0.0},
+        {"init_cash": -1.0},
+        {"loan_amount": -1.0},
+        {"loan_duration": 0},
+        {"interest_only_years": -1},
+        {"loan_interest_rate": -0.01},
+        {"inflation_rate": -1.0},
+    ],
+)
+def test_config_rejects_out_of_range_values(invalid: dict[str, float]) -> None:
+    with pytest.raises(ValidationError, match=next(iter(invalid))):
+        Config.model_validate(invalid)
+
+
+def test_config_rejects_interest_only_years_not_below_duration() -> None:
+    with pytest.raises(ValidationError, match="interest_only_years"):
+        Config(loan_duration=10, interest_only_years=10)
+
+
+def test_config_rejects_unknown_fields() -> None:
+    with pytest.raises(ValidationError, match="home_prise"):
+        Config.model_validate({"home_prise": 1e7})
 
 
 # --- Realkredit loan --------------------------------------------------------

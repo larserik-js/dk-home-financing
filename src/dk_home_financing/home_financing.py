@@ -1,9 +1,11 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from typing import Literal, Self
 
 import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 import numpy as np
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .amortization import AmortizedLoan, PaymentSchedule
 from .sequences import (
@@ -18,90 +20,92 @@ from .indexation import index_amounts
 from .typing_aliases import FloatArray
 
 
-@dataclass
-class Config:
-    home_price: float = field(default=1e7, metadata={"help": "The home price"})
-    init_cash: float = field(
-        default=5_100_000.00, metadata={"help": "Initial cash"}
+# Effective rates must stay above -100 %.
+_RATE_FLOOR = -1.0
+
+
+class Config(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    home_price: float = Field(1e7, gt=0, description="The home price")
+    init_cash: float = Field(5_100_000.00, ge=0, description="Initial cash")
+    init_net_monthly_income: float = Field(
+        50_000, ge=0, description="Net monthly household income"
     )
-    init_net_monthly_income: float = field(
-        default=50_000, metadata={"help": "Net monthly household income"}
+    init_monthly_living_expenses: float = Field(
+        20_000,
+        ge=0,
+        description="Monthly household spending, excluding mortgage payments"
+        " and home taxes: the rådighedsbeløb (what banks require to be left"
+        " after housing costs) plus any other non-housing fixed expenses"
+        " (grows by inflation_rate)",
     )
-    init_monthly_living_expenses: float = field(
-        default=20_000,
-        metadata={
-            "help": "Monthly household spending, excluding mortgage payments"
-            " and home taxes: the rådighedsbeløb (what banks require to be"
-            " left after housing costs) plus any other non-housing fixed"
-            " expenses (grows by inflation_rate)"
-        },
+    wage_growth_rate: float = Field(
+        0.03,
+        gt=_RATE_FLOOR,
+        description="The effective annual growth rate of net income, applied"
+        " once a year. Default 3 %: an assumed long-run Danish nominal wage"
+        " growth, not taken from a source",
     )
-    wage_growth_rate: float = field(
-        default=0.03,
-        metadata={
-            "help": "The effective annual growth rate of net income, applied"
-            " once a year. Default 3 %: an assumed long-run Danish nominal"
-            " wage growth, not taken from a source"
-        },
+    inflation_rate: float = Field(
+        0.02,
+        gt=_RATE_FLOOR,
+        description="The effective annual growth rate of living expenses,"
+        " applied once a year. Default 2 %: an assumption anchored to the"
+        " ECB's inflation target (the krone is pegged to the euro)",
     )
-    inflation_rate: float = field(
-        default=0.02,
-        metadata={
-            "help": "The effective annual growth rate of living expenses,"
-            " applied once a year. Default 2 %: an assumption anchored to"
-            " the ECB's inflation target (the krone is pegged to the euro)"
-        },
+    loan_amount: float = Field(5e6, ge=0, description="The loan amount")
+    loan_duration: int = Field(
+        30, ge=1, description="The loan duration (in years)"
     )
-    loan_amount: float = field(
-        default=5e6, metadata={"help": "The loan amount"}
+    interest_only_years: int = Field(
+        0,
+        ge=0,
+        description="Number of interest-only years (less than the loan"
+        " duration)",
     )
-    loan_duration: int = field(
-        default=30, metadata={"help": "The loan duration (in years)"}
+    loan_interest_rate: float = Field(
+        0.04, ge=0, description="The nominal annual loan interest rate"
     )
-    interest_only_years: int = field(
-        default=0, metadata={"help": "Number of interest-only years"}
+    home_appreciation_rate: float = Field(
+        0.07,
+        gt=_RATE_FLOOR,
+        description="The effective annual home appreciation rate",
     )
-    loan_interest_rate: float = field(
-        default=0.04,
-        metadata={"help": "The nominal annual loan interest rate"},
+    equity_tax_cutoff_growth_rate: float = Field(
+        0.03,
+        gt=_RATE_FLOOR,
+        description="The effective annual growth rate of the national equity"
+        " tax cutoff (applied once a year). Default 3 %: an assumption, not"
+        " taken from a source",
     )
-    home_appreciation_rate: float = field(
-        default=0.07,
-        metadata={"help": "The effective annual home appreciation rate"},
+    national_home_price_growth_rate: float = Field(
+        0.03,
+        gt=_RATE_FLOOR,
+        description="The effective annual growth rate of national home"
+        " prices, which the ejendomsværdiskat cutoff follows (applied once a"
+        " year; the local home_appreciation_rate can differ). Default 3 %:"
+        " an assumption, not taken from a source",
     )
-    equity_tax_cutoff_growth_rate: float = field(
-        default=0.03,
-        metadata={
-            "help": "The effective annual growth rate of the national equity"
-            " tax cutoff (applied once a year). Default 3 %: an assumption,"
-            " not taken from a source"
-        },
+    financial_return_rate: float = Field(
+        0.07,
+        gt=_RATE_FLOOR,
+        description="The effective annual financial return rate",
     )
-    national_home_price_growth_rate: float = field(
-        default=0.03,
-        metadata={
-            "help": "The effective annual growth rate of national home"
-            " prices, which the ejendomsværdiskat cutoff follows (applied"
-            " once a year; the local home_appreciation_rate can differ)."
-            " Default 3 %: an assumption, not taken from a source"
-        },
-    )
-    financial_return_rate: float = field(
-        default=0.07,
-        metadata={"help": "The effective annual financial return rate"},
-    )
-    n_adults: int = field(
-        default=2,
-        metadata={
-            "help": "Adults in the household (1 or 2); with 2, the equity tax"
-            " cutoff and the interest deduction limit are doubled (assumes"
-            " married, or investments and loan split evenly)"
-        },
+    n_adults: Literal[1, 2] = Field(
+        2,
+        description="Adults in the household (1 or 2); with 2, the equity tax"
+        " cutoff and the interest deduction limit are doubled (assumes"
+        " married, or investments and loan split evenly)",
     )
 
-    def __post_init__(self) -> None:
-        if self.n_adults not in (1, 2):
-            raise ValueError(f"n_adults must be 1 or 2, not {self.n_adults}")
+    @model_validator(mode="after")
+    def _check_interest_only_years(self) -> Self:
+        if self.interest_only_years >= self.loan_duration:
+            raise ValueError(
+                "interest_only_years must be less than loan_duration"
+            )
+        return self
 
 
 class _RealkreditLoanFees:

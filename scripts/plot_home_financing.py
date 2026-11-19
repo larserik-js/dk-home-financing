@@ -1,20 +1,29 @@
 import argparse
 import sys
+from typing import Literal, get_origin
 
 from dk_home_financing import home_financing
 from dk_home_financing.home_financing import Config as Cfg
 from dk_home_financing.output import OutputManager
 
 
+def _arg_type(annotation: object) -> type[int] | type[float]:
+    # Config fields are floats, ints, or Literals of ints (n_adults);
+    # Pydantic checks the parsed values.
+    if annotation is int or get_origin(annotation) is Literal:
+        return int
+    return float
+
+
 def _params_from_cli() -> Cfg:
     parser = argparse.ArgumentParser()
 
-    for field in Cfg.__dataclass_fields__.values():
+    for name, field in Cfg.model_fields.items():
         parser.add_argument(
-            f"--{field.name}",
-            type=field.type,
+            f"--{name}",
+            type=_arg_type(field.annotation),
             default=field.default,
-            help=field.metadata.get("help", ""),
+            help=field.description,
         )
 
     args = parser.parse_args()
