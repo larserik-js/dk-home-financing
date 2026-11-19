@@ -33,7 +33,7 @@ class Config:
             "help": "Monthly household spending, excluding mortgage payments"
             " and home taxes: the rådighedsbeløb (what banks require to be"
             " left after housing costs) plus any other non-housing fixed"
-            " expenses (fixed; not indexed)"
+            " expenses (grows by inflation_rate)"
         },
     )
     wage_growth_rate: float = field(
@@ -42,6 +42,14 @@ class Config:
             "help": "The effective annual growth rate of net income, applied"
             " once a year. Default 3 %: an assumed long-run Danish nominal"
             " wage growth, not taken from a source"
+        },
+    )
+    inflation_rate: float = field(
+        default=0.02,
+        metadata={
+            "help": "The effective annual growth rate of living expenses,"
+            " applied once a year. Default 2 %: an assumption anchored to"
+            " the ECB's inflation target (the krone is pegged to the euro)"
         },
     )
     loan_amount: float = field(
@@ -324,7 +332,7 @@ class _MonthlyFunds(MonthlySequence):
         self,
         loan_duration: int,
         net_income: _IndexedMonthlyAmounts,
-        living_expenses: float,
+        living_expenses: _IndexedMonthlyAmounts,
         payment_schedule: PaymentSchedule,
         cash_after_loan: float,
         home_taxes: _HomeTaxes,
@@ -333,10 +341,12 @@ class _MonthlyFunds(MonthlySequence):
         super().__init__(loan_duration)
         self._loan_duration = loan_duration
         self._n_adults = n_adults
-        self._debt_service_capacity_vals = net_income.values - living_expenses
-        # Index 0 holds the initial conditions; the first month's income
-        # comes at index 1, like the first payment.
-        self._debt_service_capacity_vals[0] = 0.0
+        # Both are zero at index 0 (the initial conditions); the first
+        # month's income and expenses come at index 1, like the first
+        # payment.
+        self._debt_service_capacity_vals = (
+            net_income.values - living_expenses.values
+        )
         self._payment_schedule = payment_schedule
         self._interest_deduction_vals = self._calc_interest_deduction_vals()
         self._cash_after_loan = cash_after_loan
@@ -559,10 +569,13 @@ def calc_results(cfg: Config) -> Results | None:
     net_income = _IndexedMonthlyAmounts(
         cfg.loan_duration, cfg.init_net_monthly_income, cfg.wage_growth_rate
     )
+    living_expenses = _IndexedMonthlyAmounts(
+        cfg.loan_duration, cfg.init_monthly_living_expenses, cfg.inflation_rate
+    )
     monthly_funds = _MonthlyFunds(
         cfg.loan_duration,
         net_income,
-        cfg.init_monthly_living_expenses,
+        living_expenses,
         amortized_loan.payment_schedule,
         cash_after_loan,
         home_taxes,

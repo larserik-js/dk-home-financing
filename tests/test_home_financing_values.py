@@ -115,6 +115,23 @@ def test_indexed_amounts_grow_by_the_growth_rate_each_year() -> None:
     np.testing.assert_allclose(amounts.values[13:25], 50_000 * 1.03)
 
 
+# --- Monthly funds ----------------------------------------------------------
+
+
+def test_inflation_raises_living_expenses_from_the_second_year() -> None:
+    without_inflation = calc_results(Config(inflation_rate=0.0))
+    with_inflation = calc_results(Config(inflation_rate=0.02))
+    assert without_inflation is not None
+    assert with_inflation is not None
+    funds_diff = (
+        without_inflation.monthly_funds.values
+        - with_inflation.monthly_funds.values
+    )
+    # Default living expenses are 20,000 a month.
+    np.testing.assert_allclose(funds_diff[:13], 0.0, atol=1e-6)
+    np.testing.assert_allclose(funds_diff[13:25], 20_000 * 0.02)
+
+
 # --- Interest deduction -----------------------------------------------------
 
 
@@ -133,7 +150,7 @@ def _monthly_funds_values(
     monthly_funds = home_financing._MonthlyFunds(
         1,
         home_financing._IndexedMonthlyAmounts(1, 50_000, 0.0),
-        20_000,
+        home_financing._IndexedMonthlyAmounts(1, 20_000, 0.0),
         payment_schedule,
         0.0,
         home_financing._HomeTaxes(1, no_home, 0.0),
