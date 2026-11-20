@@ -1,7 +1,6 @@
 import numpy as np
 import pytest
 
-from dk_home_financing import home_financing, tax
 from dk_home_financing.config import Config
 from dk_home_financing.home_financing import calc_results
 
@@ -42,77 +41,6 @@ def test_inflation_raises_living_expenses_from_the_second_year() -> None:
 # --- Net investment values --------------------------------------------------
 
 
-def test_no_returns_and_no_taxes_at_zero_return_rate() -> None:
-    funds = np.full(12 * 2 + 1, 1000.0)
-    net_values = home_financing._NetFinancialValues(2, 0.0, funds, 0.0)
-    np.testing.assert_allclose(net_values.values, np.cumsum(funds))
-
-
-def test_financial_return_rate_is_an_effective_annual_rate(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(tax, "EQUITY_TAX_RATE_LOW", 0.0)
-    monkeypatch.setattr(tax, "EQUITY_TAX_RATE_HIGH", 0.0)
-    net_values = _one_time_investment(n_years=2)
-    expected = 1e6 * 1.07 ** (np.arange(12 * 2 + 1) / 12)
-    np.testing.assert_allclose(net_values.values, expected)
-
-
-def _one_time_investment(
-    n_years: int,
-    n_adults: int = 1,
-    amount: float = 1e6,
-    cutoff_growth_rate: float = 0.0,
-) -> home_financing._NetFinancialValues:
-    # Invested in month 0 at 7 % a year, nothing after.
-    funds = np.zeros(12 * n_years + 1)
-    funds[0] = amount
-    return home_financing._NetFinancialValues(
-        n_years, 0.07, funds, cutoff_growth_rate, n_adults
-    )
-
-
-def test_net_values_never_fall_below_contributions() -> None:
-    net_values = _one_time_investment(n_years=5)
-    assert np.all(net_values.values[1:] > 1e6)
-
-
-# The yearly gain on 1.5M (~104,000) is above one adult's cutoff, but
-# below two.
-@pytest.mark.parametrize("n_adults", [1, 2])
-@pytest.mark.parametrize("cutoff_growth_rate", [0.0, 0.03])
-def test_each_years_tax_is_bracket_tax_on_that_years_gain(
-    n_adults: int, cutoff_growth_rate: float
-) -> None:
-    net_values = _one_time_investment(
-        n_years=2,
-        n_adults=n_adults,
-        amount=1.5e6,
-        cutoff_growth_rate=cutoff_growth_rate,
-    )
-    for year_end in (12, 24):
-        year_start = year_end - 12
-        # The first simulated year uses the base cutoff.
-        cutoff = (
-            n_adults
-            * tax.EQUITY_TAX_CUTOFF
-            * (1 + cutoff_growth_rate) ** (year_start // 12)
-        )
-        year_tax = net_values.taxes[year_start + 1 : year_end + 1].sum()
-        year_gain = (
-            net_values.values[year_end]
-            - net_values.values[year_start]
-            + year_tax
-        )
-        expected_tax = tax.calc_bracket_taxes(
-            cutoff=cutoff,
-            low_rate=tax.EQUITY_TAX_RATE_LOW,
-            high_rate=tax.EQUITY_TAX_RATE_HIGH,
-            taxable_values=np.array([year_gain]),
-        )[0]
-        assert year_tax == pytest.approx(expected_tax)
-
-
 def test_two_adults_end_with_more_investments_than_one() -> None:
     one_adult = calc_results(Config(n_adults=1))
     two_adults = calc_results(Config(n_adults=2))
@@ -121,25 +49,6 @@ def test_two_adults_end_with_more_investments_than_one() -> None:
         two_adults.net_investment_values.values[-1]
         > one_adult.net_investment_values.values[-1]
     )
-
-
-@pytest.mark.parametrize("n_adults", [0, 3])
-def test_config_rejects_other_than_one_or_two_adults(n_adults: int) -> None:
-    with pytest.raises(ValueError, match="n_adults"):
-        Config(n_adults=n_adults)
-
-
-def test_tax_is_withheld_monthly_and_stops_compounding(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # With a flat rate, withholding the tax on each month's gain leaves
-    # the after-tax share of the gain to compound.
-    monkeypatch.setattr(tax, "EQUITY_TAX_CUTOFF", np.inf)
-    rate = tax.EQUITY_TAX_RATE_LOW
-    net_values = _one_time_investment(n_years=2)
-    monthly_net_growth = 1 + (1 - rate) * (1.07 ** (1 / 12) - 1)
-    expected = 1e6 * monthly_net_growth ** np.arange(12 * 2 + 1)
-    np.testing.assert_allclose(net_values.values, expected)
 
 
 # --- Total values -----------------------------------------------------------

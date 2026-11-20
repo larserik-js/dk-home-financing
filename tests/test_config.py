@@ -37,3 +37,9 @@ def test_config_rejects_interest_only_years_not_below_duration() -> None:
 def test_config_rejects_unknown_fields() -> None:
     with pytest.raises(ValidationError, match="home_prise"):
         Config.model_validate({"home_prise": 1e7})
+
+
+@pytest.mark.parametrize("n_adults", [0, 3])
+def test_config_rejects_other_than_one_or_two_adults(n_adults: int) -> None:
+    with pytest.raises(ValueError, match="n_adults"):
+        Config(n_adults=n_adults)
