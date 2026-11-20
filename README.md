@@ -21,7 +21,8 @@ uv tool install .
 and saves a plot, `home_financing.pdf`, in the current folder (or the
 folder given with `-o`/`--output`). Every parameter has a default; list
 them with `--help`. The most used ones have one-letter flags: `-p` (home
-price), `-l` (loan amount) and `-a` (home appreciation rate).
+price), `-l` (loan amount) and `-a` (home appreciation rate). Rates are given
+in percent, e.g. `-a 5` for 5% a year.
 ```sh
 uv run homefin --help
 ```

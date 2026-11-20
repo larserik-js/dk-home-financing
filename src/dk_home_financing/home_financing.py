@@ -6,6 +6,7 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic.json_schema import JsonDict
 
 from .amortization import AmortizedLoan, PaymentSchedule
 from .sequences import (
@@ -22,6 +23,10 @@ from .typing_aliases import FloatArray
 
 # Effective rates must stay above -100 %.
 _RATE_FLOOR = -1.0
+
+# Marks the fields that hold rates as fractions (0.03 = 3 %), so user
+# interfaces can show and accept them in percent.
+FRACTION: JsonDict = {"unit": "fraction"}
 
 
 class Config(BaseModel):
@@ -43,6 +48,7 @@ class Config(BaseModel):
     wage_growth_rate: float = Field(
         0.03,
         gt=_RATE_FLOOR,
+        json_schema_extra=FRACTION,
         description="The effective annual growth rate of net income, applied"
         " once a year. The default is an assumed long-run Danish nominal wage"
         " growth, not taken from a source",
@@ -50,6 +56,7 @@ class Config(BaseModel):
     inflation_rate: float = Field(
         0.02,
         gt=_RATE_FLOOR,
+        json_schema_extra=FRACTION,
         description="The effective annual growth rate of living expenses,"
         " applied once a year. The default is an assumption anchored to the"
         " ECB's inflation target (the krone is pegged to the euro)",
@@ -68,16 +75,21 @@ class Config(BaseModel):
         " simulated)",
     )
     loan_interest_rate: float = Field(
-        0.04, ge=0, description="The nominal annual loan interest rate"
+        0.04,
+        ge=0,
+        description="The nominal annual loan interest rate",
+        json_schema_extra=FRACTION,
     )
     home_appreciation_rate: float = Field(
         0.07,
         gt=_RATE_FLOOR,
+        json_schema_extra=FRACTION,
         description="The effective annual home appreciation rate",
     )
     equity_tax_cutoff_growth_rate: float = Field(
         0.03,
         gt=_RATE_FLOOR,
+        json_schema_extra=FRACTION,
         description="The effective annual growth rate of the national equity"
         " tax cutoff (applied once a year). The default is an assumption, not"
         " taken from a source",
@@ -85,6 +97,7 @@ class Config(BaseModel):
     national_home_price_growth_rate: float = Field(
         0.03,
         gt=_RATE_FLOOR,
+        json_schema_extra=FRACTION,
         description="The effective annual growth rate of national home"
         " prices, which the ejendomsværdiskat cutoff follows (applied once a"
         " year; the local home appreciation rate can differ). The default is"
@@ -93,6 +106,7 @@ class Config(BaseModel):
     financial_return_rate: float = Field(
         0.07,
         gt=_RATE_FLOOR,
+        json_schema_extra=FRACTION,
         description="The effective annual financial return rate",
     )
     n_adults: Literal[1, 2] = Field(

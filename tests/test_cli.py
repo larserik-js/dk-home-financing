@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from dk_home_financing import cli
-from dk_home_financing.home_financing import Config
+from dk_home_financing.home_financing import FRACTION, Config
 
 
 def test_help_lists_the_config_fields(
@@ -15,7 +15,7 @@ def test_help_lists_the_config_fields(
     out = capsys.readouterr().out
     assert out.startswith("usage: homefin")
     assert "-p PRICE, --price PRICE" in out
-    assert "--wage-growth WAGE_GROWTH" in out
+    assert "--wage-growth PCT" in out
     assert "--wage_growth_rate" not in out
     assert "--adults {1,2}" in out
 
@@ -106,7 +106,7 @@ def test_every_config_field_has_its_own_option_names() -> None:
 
 def test_short_flags_set_the_common_parameters(tmp_path: Path) -> None:
     cfg, output_dir = cli._params_from_cli(
-        ["-p", "6e6", "-l", "4.8e6", "-a", "0.05", "-o", str(tmp_path)]
+        ["-p", "6e6", "-l", "4.8e6", "-a", "5", "-o", str(tmp_path)]
     )
     assert cfg.home_price == pytest.approx(6e6)
     assert cfg.loan_amount == pytest.approx(4.8e6)
@@ -145,4 +145,47 @@ def test_help_shows_every_default(
     assert out.count("(default: ") == len(Config.model_fields) + 1
     assert "The home price (default: 10000000)" in out
     assert "(default: 2)" in out
-    assert "(default: 0.07)" in out
+    assert "(default: 7%)" in out
+
+
+def test_every_rate_field_is_marked_as_a_fraction() -> None:
+    for name, field in Config.model_fields.items():
+        is_rate = name.endswith("_rate")
+        assert (field.json_schema_extra == FRACTION) == is_rate, name
+
+
+def test_rates_are_entered_in_percent() -> None:
+    cfg, _ = cli._params_from_cli(["--inflation", "2", "--loan-rate", "4.5"])
+    assert cfg.inflation_rate == pytest.approx(0.02)
+    assert cfg.loan_interest_rate == pytest.approx(0.045)
+
+
+def test_options_not_given_keep_the_config_defaults() -> None:
+    cfg, _ = cli._params_from_cli([])
+    assert cfg == Config()
+
+
+def test_help_shows_rates_in_percent(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["--help"])
+    out = " ".join(capsys.readouterr().out.split())
+    assert "--inflation PCT" in out
+    assert "(default: 2%)" in out
+    assert "(default: 7%)" in out
+    assert "0.02" not in out
+
+
+def test_rate_limits_are_reported_in_percent(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(["--inflation", "-100", "--loan-rate", "-1"])
+    assert exc_info.value.code == 2
+    err = capsys.readouterr().err
+    assert (
+        "argument --inflation: Input should be greater than -100%;"
+        " argument --loan-rate: Input should be greater than or equal to"
+        " 0%"
+    ) in err

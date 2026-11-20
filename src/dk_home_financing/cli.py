@@ -74,7 +74,31 @@ _OPTION_GROUPS: dict[str, tuple[str, ...]] = {
 }
 
 
-def _format_default(value: object) -> str:
+# Pydantic's limit constraints, as worded in its error messages.
+_LIMIT_WORDS = {
+    "gt": "greater than",
+    "ge": "greater than or equal to",
+    "lt": "less than",
+    "le": "less than or equal to",
+}
+
+
+def _is_fraction(field_name: str) -> bool:
+    """Whether the field is a rate, entered in percent at the CLI."""
+    extra = Cfg.model_fields[field_name].json_schema_extra
+    return extra == home_financing.FRACTION
+
+
+def _format_percent(fraction: float) -> str:
+    # :g drops float noise such as 7.000000000000001 from 0.07 * 100. No
+    # space before %, so argparse cannot wrap it onto a line of its own.
+    return f"{fraction * 100:g}%"
+
+
+def _format_default(field_name: str) -> str:
+    value = Cfg.model_fields[field_name].default
+    if _is_fraction(field_name):
+        return _format_percent(value)
     # Whole-number floats such as 1e7 print as 10000000, as typed.
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
@@ -91,24 +115,38 @@ def _format_error(error: ErrorDetails) -> str:
     if not error["loc"]:
         # A model validator: the message names the fields.
         return message
-    return f"argument {_option_label(str(error['loc'][0]))}: {message}"
+    name = str(error["loc"][0])
+    ctx = error.get("ctx", {})
+    if _is_fraction(name):
+        # Pydantic states the limit as a fraction; show it in percent.
+        for key, words in _LIMIT_WORDS.items():
+            if key in ctx:
+                limit = _format_percent(ctx[key])
+                message = f"Input should be {words} {limit}"
+    return f"argument {_option_label(name)}: {message}"
 
 
 def _add_field_option(group: argparse._ArgumentGroup, name: str) -> None:
     field = Cfg.model_fields[name]
-    default = _format_default(field.default)
-    help_text = f"{field.description or ''} (default: {default})"
+    help_text = f"{field.description or ''} (default: {_format_default(name)})"
     names = _OPTION_NAMES[name]
     choices = _arg_choices(field.annotation)
-    # Show the choices ({1,2}) instead of a name in the usage.
-    metavar = None if choices else names[-1][2:].replace("-", "_").upper()
+    metavar: str | None
+    if choices:
+        # Show the choices ({1,2}) instead of a name in the usage.
+        metavar = None
+    elif _is_fraction(name):
+        metavar = "PCT"
+    else:
+        metavar = names[-1][2:].replace("-", "_").upper()
     group.add_argument(
         *names,
         dest=name,
         metavar=metavar,
         type=_arg_type(field.annotation),
         choices=choices,
-        default=field.default,
+        # Leave out options not given, so Config supplies the defaults.
+        default=argparse.SUPPRESS,
         # argparse %-formats help strings; escape the literal %.
         help=help_text.replace("%", "%%"),
     )
@@ -134,8 +172,12 @@ def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
 
     args = vars(parser.parse_args(argv))
     output_dir = args.pop("output")
+    fields = {
+        name: value / 100 if _is_fraction(name) else value
+        for name, value in args.items()
+    }
     try:
-        cfg = Cfg(**args)
+        cfg = Cfg(**fields)
     except ValidationError as e:
         errors = e.errors(include_url=False)
         parser.error("; ".join(_format_error(error) for error in errors))
