@@ -1,6 +1,6 @@
 [project]
 name = "dk-home-financing"
-version = "0.2.0"
+version = "0.3.0"
 description = "Danish home financing (realkredit) calculations and tools."
 readme = "README.md"
 requires-python = ">=3.12"
