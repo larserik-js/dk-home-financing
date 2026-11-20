@@ -48,6 +48,32 @@ _OPTION_NAMES: dict[str, tuple[str, ...]] = {
 }
 
 
+# Config fields per help section, in the order shown by --help. n_years
+# sits under Loan while the loan runs for the whole simulation.
+_OPTION_GROUPS: dict[str, tuple[str, ...]] = {
+    "Home": ("home_price", "home_appreciation_rate"),
+    "Household": (
+        "init_cash",
+        "init_net_monthly_income",
+        "init_monthly_living_expenses",
+        "n_adults",
+    ),
+    "Loan": (
+        "loan_amount",
+        "loan_interest_rate",
+        "interest_only_years",
+        "n_years",
+    ),
+    "Growth assumptions": (
+        "financial_return_rate",
+        "wage_growth_rate",
+        "inflation_rate",
+        "national_home_price_growth_rate",
+        "equity_tax_cutoff_growth_rate",
+    ),
+}
+
+
 def _option_label(field_name: str) -> str:
     """The option as argparse names it in errors, e.g. -p/--price."""
     return "/".join(_OPTION_NAMES[field_name])
@@ -59,6 +85,25 @@ def _format_error(error: ErrorDetails) -> str:
         # A model validator: the message names the fields.
         return message
     return f"argument {_option_label(str(error['loc'][0]))}: {message}"
+
+
+def _add_field_option(group: argparse._ArgumentGroup, name: str) -> None:
+    field = Cfg.model_fields[name]
+    # argparse %-formats help strings; escape the literal %.
+    description = field.description or ""
+    names = _OPTION_NAMES[name]
+    choices = _arg_choices(field.annotation)
+    # Show the choices ({1,2}) instead of a name in the usage.
+    metavar = None if choices else names[-1][2:].replace("-", "_").upper()
+    group.add_argument(
+        *names,
+        dest=name,
+        metavar=metavar,
+        type=_arg_type(field.annotation),
+        choices=choices,
+        default=field.default,
+        help=description.replace("%", "%%"),
+    )
 
 
 def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
@@ -74,22 +119,10 @@ def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
         " default: the current folder)",
     )
 
-    for name, field in Cfg.model_fields.items():
-        # argparse %-formats help strings; escape the literal %.
-        description = field.description or ""
-        names = _OPTION_NAMES[name]
-        choices = _arg_choices(field.annotation)
-        # Show the choices ({1,2}) instead of a name in the usage.
-        metavar = None if choices else names[-1][2:].replace("-", "_").upper()
-        parser.add_argument(
-            *names,
-            dest=name,
-            metavar=metavar,
-            type=_arg_type(field.annotation),
-            choices=choices,
-            default=field.default,
-            help=description.replace("%", "%%"),
-        )
+    for title, field_names in _OPTION_GROUPS.items():
+        group = parser.add_argument_group(title)
+        for name in field_names:
+            _add_field_option(group, name)
 
     args = vars(parser.parse_args(argv))
     output_dir = args.pop("output")

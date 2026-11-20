@@ -44,7 +44,7 @@ Saved plot to plots/home_financing.pdf.
 Invalid values are reported per option, with exit code 2:
 ```console
 $ uv run homefin -p 0
-usage: homefin [-h] [-o DIR] [-p PRICE] [--cash CASH] [--income INCOME]
+usage: homefin [-h] [-o DIR] [-p PRICE] [-a APPRECIATION] [--cash CASH]
 ...
 homefin: error: argument -p/--price: Input should be greater than 0
 ```
