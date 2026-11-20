@@ -2,7 +2,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .amortization import AmortizedLoan, PaymentSchedule
+from .amortization import AmortizedLoan
+from .cashflow import IndexedMonthlyAmounts, MonthlyFunds
 from .config import Config
 from .home import HomeTaxes, HomeValues
 from .realkredit import RealkreditLoan
@@ -22,84 +23,6 @@ def _calc_cash_after_loan(
         init_cash - realkredit_loan.down_payment - realkredit_loan.fees
     )
     return cash_after_loan
-
-
-class _IndexedMonthlyAmounts(MonthlySequence):
-    """A monthly amount (e.g. income) that is indexed once a year.
-
-    Assumes that the amount grows by a constant `growth_rate`, with one
-    step at the start of each simulated year (flat within a year). Index
-    0 holds the initial conditions, so it has no amount.
-    """
-
-    def __init__(
-        self,
-        n_years: int,
-        init_monthly_amount: float,
-        growth_rate: float,
-    ) -> None:
-        super().__init__(n_years)
-        self._n_years = n_years
-        self._init_monthly_amount = init_monthly_amount
-        self._growth_rate = growth_rate
-        self._values = self._calc_values()
-
-    def _calc_values(self) -> FloatArray:
-        yearly_vals = 12 * index_amounts(
-            self._init_monthly_amount, self._growth_rate, self._n_years
-        )
-        return self._yearly_to_monthly(self._prepend_zero(yearly_vals))
-
-
-class _MonthlyFunds(MonthlySequence):
-    def __init__(
-        self,
-        n_years: int,
-        net_income: _IndexedMonthlyAmounts,
-        living_expenses: _IndexedMonthlyAmounts,
-        payment_schedule: PaymentSchedule,
-        cash_after_loan: float,
-        home_taxes: HomeTaxes,
-        n_adults: int = 1,
-    ) -> None:
-        super().__init__(n_years)
-        self._n_years = n_years
-        self._n_adults = n_adults
-        # Both are zero at index 0 (the initial conditions); the first
-        # month's income and expenses come at index 1, like the first
-        # payment.
-        self._debt_service_capacity_vals = (
-            net_income.values - living_expenses.values
-        )
-        self._payment_schedule = payment_schedule
-        self._interest_deduction_vals = self._calc_interest_deduction_vals()
-        self._cash_after_loan = cash_after_loan
-        self._taxes = home_taxes.values
-        self._values = self._calc_values()
-
-    def _calc_interest_deduction_vals(self) -> FloatArray:
-        # The limit applies to the year's interest; the deduction is spread
-        # evenly over the year, as in the forskudsopgørelse.
-        interest_vals = self._payment_schedule["interest_values"]
-        yearly_interest_vals = self._monthly_to_yearly(interest_vals)
-        yearly_deduction_vals = tax.calc_bracket_taxes(
-            cutoff=self._n_adults * tax.INTEREST_DEDUCTION_CUTOFF,
-            low_rate=tax.INTEREST_DEDUCTION_RATE_BELOW_CUTOFF,
-            high_rate=tax.INTEREST_DEDUCTION_RATE_ABOVE_CUTOFF,
-            taxable_values=yearly_interest_vals,
-        )
-        deduction_vals = self._yearly_to_monthly(yearly_deduction_vals)
-        return deduction_vals
-
-    def _calc_values(self) -> FloatArray:
-        residual_income_vals = (
-            self._debt_service_capacity_vals
-            + self._interest_deduction_vals
-            - self._payment_schedule["total_values"]
-            - self._taxes
-        )
-        residual_income_vals[0] += self._cash_after_loan
-        return residual_income_vals
 
 
 class _NetFinancialValues(MonthlySequence):
@@ -171,7 +94,7 @@ class Results:
     home_values: HomeValues
     realkredit_loan: RealkreditLoan
     amortized_loan: AmortizedLoan
-    monthly_funds: _MonthlyFunds
+    monthly_funds: MonthlyFunds
     net_investment_values: _NetFinancialValues
     total_values: TotalValues
     # The first month whose funds are negative (an index into the monthly
@@ -234,13 +157,13 @@ def calc_results(cfg: Config) -> Results | None:
         cfg.n_years, home_values, cfg.national_home_price_growth_rate
     )
 
-    net_income = _IndexedMonthlyAmounts(
+    net_income = IndexedMonthlyAmounts(
         cfg.n_years, cfg.init_net_monthly_income, cfg.wage_growth_rate
     )
-    living_expenses = _IndexedMonthlyAmounts(
+    living_expenses = IndexedMonthlyAmounts(
         cfg.n_years, cfg.init_monthly_living_expenses, cfg.inflation_rate
     )
-    monthly_funds = _MonthlyFunds(
+    monthly_funds = MonthlyFunds(
         cfg.n_years,
         net_income,
         living_expenses,
