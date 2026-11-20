@@ -80,3 +80,16 @@ def test_inconsistent_values_exit_with_the_validator_message(
         "homefin: error: interest_only_years must be less than n_years"
         in capsys.readouterr().err
     )
+
+
+@pytest.mark.xfail(strict=True)
+def test_summary_rounds_amounts_and_has_no_stray_parenthesis(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # An initial cash amount with more than two decimals.
+    argv = ["--init-cash", "5100000.123", "--output", str(tmp_path)]
+    assert cli.main(argv) == 0
+    out = capsys.readouterr().out
+    assert "- Invest 34418.87 DKK " in out
+    assert "invest the residual household income." in out
+    assert "income)." not in out
