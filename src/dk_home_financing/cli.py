@@ -2,7 +2,7 @@
 
 import argparse
 import sys
-from typing import Literal, get_origin
+from typing import Literal, get_args, get_origin
 
 from . import home_financing
 from .home_financing import Config as Cfg
@@ -17,15 +17,23 @@ def _arg_type(annotation: object) -> type[int] | type[float]:
     return float
 
 
+def _arg_choices(annotation: object) -> tuple[object, ...] | None:
+    if get_origin(annotation) is Literal:
+        return get_args(annotation)
+    return None
+
+
 def _params_from_cli(argv: list[str] | None = None) -> Cfg:
     parser = argparse.ArgumentParser(prog="homefin")
 
     for name, field in Cfg.model_fields.items():
         # argparse %-formats help strings; escape the literal %.
         description = field.description or ""
+        # argparse maps --init-cash back to the field name init_cash.
         parser.add_argument(
-            f"--{name}",
+            f"--{name.replace('_', '-')}",
             type=_arg_type(field.annotation),
+            choices=_arg_choices(field.annotation),
             default=field.default,
             help=description.replace("%", "%%"),
         )
