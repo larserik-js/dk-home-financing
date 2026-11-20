@@ -53,3 +53,30 @@ def test_output_option_creates_the_folder_and_saves_the_plot(
     output_dir = tmp_path / "plots"
     assert cli.main(["--output", str(output_dir)]) == 0
     assert (output_dir / "home_financing.pdf").is_file()
+
+
+def test_invalid_values_exit_with_a_message_per_option(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(["--home-price", "0", "--init-cash", "-1"])
+    assert exc_info.value.code == 2
+    err = capsys.readouterr().err
+    assert (
+        "homefin: error: argument --home-price: Input should be greater"
+        " than 0; argument --init-cash: Input should be greater than or"
+        " equal to 0"
+    ) in err
+    assert "Traceback" not in err
+
+
+def test_inconsistent_values_exit_with_the_validator_message(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(["--n-years", "10", "--interest-only-years", "10"])
+    assert exc_info.value.code == 2
+    assert (
+        "homefin: error: interest_only_years must be less than n_years"
+        in capsys.readouterr().err
+    )

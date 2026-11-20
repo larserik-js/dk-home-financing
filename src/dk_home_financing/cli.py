@@ -5,6 +5,9 @@ import sys
 from pathlib import Path
 from typing import Literal, get_args, get_origin
 
+from pydantic import ValidationError
+from pydantic_core import ErrorDetails
+
 from . import home_financing
 from .home_financing import Config as Cfg
 from .output import OutputManager
@@ -24,6 +27,18 @@ def _arg_choices(annotation: object) -> tuple[object, ...] | None:
     return None
 
 
+def _option_name(field_name: str) -> str:
+    return f"--{field_name.replace('_', '-')}"
+
+
+def _format_error(error: ErrorDetails) -> str:
+    message = error["msg"].removeprefix("Value error, ")
+    if not error["loc"]:
+        # A model validator: the message names the fields.
+        return message
+    return f"argument {_option_name(str(error['loc'][0]))}: {message}"
+
+
 def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
     """Return the scenario and the folder to save the plot in."""
     parser = argparse.ArgumentParser(prog="homefin")
@@ -41,7 +56,7 @@ def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
         description = field.description or ""
         # argparse maps --init-cash back to the field name init_cash.
         parser.add_argument(
-            f"--{name.replace('_', '-')}",
+            _option_name(name),
             type=_arg_type(field.annotation),
             choices=_arg_choices(field.annotation),
             default=field.default,
@@ -50,7 +65,12 @@ def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
 
     args = vars(parser.parse_args(argv))
     output_dir = args.pop("output")
-    return Cfg(**args), output_dir
+    try:
+        cfg = Cfg(**args)
+    except ValidationError as e:
+        errors = e.errors(include_url=False)
+        parser.error("; ".join(_format_error(error) for error in errors))
+    return cfg, output_dir
 
 
 def _print_info(cfg: Cfg, results: home_financing.Results) -> None:
