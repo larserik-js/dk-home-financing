@@ -12,13 +12,15 @@ Dependencies are managed with `uv` (Python 3.12).
 - Lint: `uv run ruff check .`
 - Format: `uv run ruff format .` (line length 79, double quotes)
 - Type check: `uv run mypy` (checks `src`, `scripts` and `tests`)
-- Run a tool: `uv run python scripts/plot_home_financing.py` — run from the
-  repo root (scripts write to `outputs/` with relative paths).
+- Run the CLI: `uv run homefin --help` (`dk_home_financing.cli`).
+- Run a script: `uv run python scripts/final_portfolio_vals.py` — run from
+  the repo root (scripts write to `outputs/` with relative paths).
 
 ## Architecture
 
-- `src/dk_home_financing/` is the library; `scripts/` holds the entry-point
-  scripts. Generated files go to `outputs/` (gitignored) via
+- `src/dk_home_financing/` is the library, plus the `homefin` CLI
+  (`cli.py`, a `[project.scripts]` entry point); `scripts/` holds the
+  research scripts. Generated files go to `outputs/` (gitignored) via
   `output.OutputManager`.
 - **Time series** (`sequences.py`): `MonthlySequence` / `YearlySequence` /
   `TotalValues` subclass `PointSequence` and implement `_calc_values`;

@@ -1,10 +1,12 @@
+"""Command-line interface: `homefin`."""
+
 import argparse
 import sys
 from typing import Literal, get_origin
 
-from dk_home_financing import home_financing
-from dk_home_financing.home_financing import Config as Cfg
-from dk_home_financing.output import OutputManager
+from . import home_financing
+from .home_financing import Config as Cfg
+from .output import OutputManager
 
 
 def _arg_type(annotation: object) -> type[int] | type[float]:
@@ -15,8 +17,8 @@ def _arg_type(annotation: object) -> type[int] | type[float]:
     return float
 
 
-def _params_from_cli() -> Cfg:
-    parser = argparse.ArgumentParser()
+def _params_from_cli(argv: list[str] | None = None) -> Cfg:
+    parser = argparse.ArgumentParser(prog="homefin")
 
     for name, field in Cfg.model_fields.items():
         # argparse %-formats help strings; escape the literal %.
@@ -28,7 +30,7 @@ def _params_from_cli() -> Cfg:
             help=description.replace("%", "%%"),
         )
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     return Cfg(**vars(args))
 
 
@@ -70,15 +72,17 @@ def _print_info(cfg: Cfg, results: home_financing.Results) -> None:
         )
 
 
-def _main() -> None:
-    cfg = _params_from_cli()
+def main(argv: list[str] | None = None) -> int:
+    cfg = _params_from_cli(argv)
 
     results = home_financing.calc_results(cfg)
     if results is None:
-        sys.exit(
+        print(
             "Not affordable: the cash does not cover the down payment and "
-            "fees."
+            "fees.",
+            file=sys.stderr,
         )
+        return 1
 
     _print_info(cfg, results)
 
@@ -88,7 +92,4 @@ def _main() -> None:
     output_path = output.file_path("home_financing.pdf")
     fig.savefig(output_path)
     print(f"Saved plot to {output_path}.")
-
-
-if __name__ == "__main__":
-    _main()
+    return 0

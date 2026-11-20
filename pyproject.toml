@@ -15,6 +15,9 @@ dependencies = [
     "requests>=2.34.2",
 ]
 
+[project.scripts]
+homefin = "dk_home_financing.cli:main"
+
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"

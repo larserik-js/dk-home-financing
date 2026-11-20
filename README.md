@@ -11,15 +11,17 @@ uv sync
 ```
 
 ## Usage
-Run every tool from the project root folder, since the scripts write their
-results to `outputs/`:
+`homefin` models the financing of a Danish home purchase, prints a summary
+and saves a plot to `outputs/`. See `--help` for the parameters:
 ```sh
-uv run python scripts/plot_home_financing.py --help
+uv run homefin --help
 ```
+
+The scripts below are research tools. Run them from the project root
+folder, since they write their results to `outputs/`:
 
 | Script | Description |
 |---|---|
-| `plot_home_financing.py` | Models the financing of a Danish home purchase. See `--help` for the parameters. |
 | `final_portfolio_vals.py` | Compares final portfolio values of home financing scenarios across loan amounts and home prices. |
 | `monthly_payments.py` | Monthly loan payments for a range of loan amounts and interest rates. |
 | `real_estate_returns.py` | Historical price development of Danish real estate by area (from Boliga). |
