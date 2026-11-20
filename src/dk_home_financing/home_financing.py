@@ -119,8 +119,14 @@ class _RealkreditLoanFees:
         self._tot_fees = self._calc_tot_fees()
 
     def _calc_tinglysningsafgift(self) -> float:
-        fixed_fee = 1825  # Year 2023
-        tinglysningsafgift = fixed_fee + 0.0145 * self._nominal_loan_amount
+        # 2026 rates (Skattestyrelsen: the variable rate on pant i fast
+        # ejendom fell from 1.45 % to 1.25 % on 1 January 2026; the fixed
+        # fee is unchanged).
+        fixed_fee = 1825
+        variable_rate = 0.0125
+        tinglysningsafgift = (
+            fixed_fee + variable_rate * self._nominal_loan_amount
+        )
         reduced_tinglysningsafgift = 0.25 * tinglysningsafgift
         return reduced_tinglysningsafgift
 

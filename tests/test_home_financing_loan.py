@@ -13,7 +13,7 @@ DEFAULT_INIT_PRINCIPAL = 5e6 + 0.02 * 5e6 + 0.0025 * 5e6
 # Reduced tinglysningsafgift + ekspeditionsgebyr + kurtage + kurssikring
 # + lawyer fees.
 DEFAULT_FEES = (
-    0.25 * (1825 + 0.0145 * 5e6) + 9000 + 0.0015 * 5e6 + 0.005 * 5e6 + 8000
+    0.25 * (1825 + 0.0125 * 5e6) + 9000 + 0.0015 * 5e6 + 0.005 * 5e6 + 8000
 )
 
 
