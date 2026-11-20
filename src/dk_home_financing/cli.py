@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+from pathlib import Path
 from typing import Literal, get_args, get_origin
 
 from . import home_financing
@@ -23,8 +24,17 @@ def _arg_choices(annotation: object) -> tuple[object, ...] | None:
     return None
 
 
-def _params_from_cli(argv: list[str] | None = None) -> Cfg:
+def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
+    """Return the scenario and the folder to save the plot in."""
     parser = argparse.ArgumentParser(prog="homefin")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("."),
+        metavar="DIR",
+        help="Folder to save home_financing.pdf in (created if missing;"
+        " default: the current folder)",
+    )
 
     for name, field in Cfg.model_fields.items():
         # argparse %-formats help strings; escape the literal %.
@@ -38,8 +48,9 @@ def _params_from_cli(argv: list[str] | None = None) -> Cfg:
             help=description.replace("%", "%%"),
         )
 
-    args = parser.parse_args(argv)
-    return Cfg(**vars(args))
+    args = vars(parser.parse_args(argv))
+    output_dir = args.pop("output")
+    return Cfg(**args), output_dir
 
 
 def _print_info(cfg: Cfg, results: home_financing.Results) -> None:
@@ -81,7 +92,7 @@ def _print_info(cfg: Cfg, results: home_financing.Results) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    cfg = _params_from_cli(argv)
+    cfg, output_dir = _params_from_cli(argv)
 
     results = home_financing.calc_results(cfg)
     if results is None:
@@ -96,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
 
     fig = home_financing.plot(results)
 
-    output = OutputManager(base_dir="outputs")
+    output = OutputManager(base_dir=str(output_dir))
     output_path = output.file_path("home_financing.pdf")
     fig.savefig(output_path)
     print(f"Saved plot to {output_path}.")

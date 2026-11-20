@@ -12,7 +12,8 @@ uv sync
 
 ## Usage
 `homefin` models the financing of a Danish home purchase, prints a summary
-and saves a plot to `outputs/`. See `--help` for the parameters:
+and saves a plot, `home_financing.pdf`, in the current folder (or the
+folder given with `--output`). See `--help` for the parameters:
 ```sh
 uv run homefin --help
 ```
