@@ -3,7 +3,8 @@ import pytest
 
 from dk_home_financing import home_financing, tax
 from dk_home_financing.amortization import PaymentSchedule
-from dk_home_financing.home_financing import Config, calc_results
+from dk_home_financing.config import Config
+from dk_home_financing.home_financing import calc_results
 from dk_home_financing.typing_aliases import FloatArray
 
 

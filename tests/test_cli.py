@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from dk_home_financing import cli
-from dk_home_financing.home_financing import FRACTION, Config
+from dk_home_financing.config import FRACTION, Config
 
 
 def test_help_lists_the_config_fields(

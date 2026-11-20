@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from dk_home_financing import home_financing
+from dk_home_financing.config import Config
 from dk_home_financing.output import OutputManager
 from dk_home_financing.typing_aliases import FloatArray
 
@@ -23,9 +24,9 @@ def _make_configs(
     loan_amounts: FloatArray,
     loan_interest_rates: FloatArray,
     home_appreciation_rates: FloatArray,
-) -> list[home_financing.Config]:
+) -> list[Config]:
     configs = [
-        home_financing.Config(
+        Config(
             home_price=hp,
             init_cash=init_cash,
             loan_amount=loan,
@@ -42,7 +43,7 @@ def _make_configs(
     return configs
 
 
-def _get_final_val(cfg: home_financing.Config) -> float:
+def _get_final_val(cfg: Config) -> float:
     results = home_financing.calc_results(cfg)
     # Shortfalls count as not affordable here, as before.
     if results is not None and results.first_shortfall_month is None:
@@ -52,7 +53,7 @@ def _get_final_val(cfg: home_financing.Config) -> float:
     return final_val
 
 
-def _worker(cfg: home_financing.Config) -> dict[str, float]:
+def _worker(cfg: Config) -> dict[str, float]:
     final_val = _get_final_val(cfg)
     table_row = {
         "home_price": cfg.home_price,
@@ -65,7 +66,7 @@ def _worker(cfg: home_financing.Config) -> dict[str, float]:
     return table_row
 
 
-def _get_df(configs: list[home_financing.Config]) -> pd.DataFrame:
+def _get_df(configs: list[Config]) -> pd.DataFrame:
     with ProcessPoolExecutor() as ex:
         rows = list(ex.map(_worker, configs))
     return pd.DataFrame(rows)

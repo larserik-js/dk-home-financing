@@ -1,6 +1,7 @@
 import pytest
 
-from dk_home_financing.home_financing import Config, Results, calc_results
+from dk_home_financing.config import Config
+from dk_home_financing.home_financing import Results, calc_results
 
 
 @pytest.fixture

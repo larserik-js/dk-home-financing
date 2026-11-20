@@ -9,7 +9,8 @@ from pydantic import ValidationError
 from pydantic_core import ErrorDetails
 
 from . import home_financing
-from .home_financing import Config as Cfg
+from . import config
+from .config import Config as Cfg
 from .output import OutputManager
 
 
@@ -86,7 +87,7 @@ _LIMIT_WORDS = {
 def _is_fraction(field_name: str) -> bool:
     """Whether the field is a rate, entered in percent at the CLI."""
     extra = Cfg.model_fields[field_name].json_schema_extra
-    return extra == home_financing.FRACTION
+    return extra == config.FRACTION
 
 
 def _format_percent(fraction: float) -> str:
