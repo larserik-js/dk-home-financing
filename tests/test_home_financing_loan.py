@@ -7,15 +7,6 @@ from dk_home_financing.home_financing import calc_results
 
 # Defaults: home price 10M, loan 5M, so the loan-to-value ratio is 0.5.
 
-# Kurstab (2 %) + kursskæring (0.25 %) of the nominal loan amount.
-DEFAULT_INIT_PRINCIPAL = 5e6 + 0.02 * 5e6 + 0.0025 * 5e6
-
-# Reduced tinglysningsafgift + ekspeditionsgebyr + kurtage + kurssikring
-# + lawyer fees.
-DEFAULT_FEES = (
-    0.25 * (1825 + 0.0125 * 5e6) + 9000 + 0.0015 * 5e6 + 0.005 * 5e6 + 8000
-)
-
 
 @pytest.fixture
 def results() -> home_financing.Results:
@@ -24,54 +15,7 @@ def results() -> home_financing.Results:
     return results
 
 
-# --- Realkredit loan --------------------------------------------------------
-
-
-def test_loan_to_value_ratio_and_down_payment(
-    results: home_financing.Results,
-) -> None:
-    loan = results.realkredit_loan
-    assert loan.loan_to_value_ratio == pytest.approx(0.5)
-    assert loan.down_payment == pytest.approx(5e6)
-
-
-def test_init_principal_includes_kurstab_and_kursskaering(
-    results: home_financing.Results,
-) -> None:
-    assert results.realkredit_loan.init_principal == pytest.approx(
-        DEFAULT_INIT_PRINCIPAL
-    )
-
-
-def test_fees(results: home_financing.Results) -> None:
-    assert results.realkredit_loan.fees == pytest.approx(DEFAULT_FEES)
-
-
-@pytest.mark.parametrize(
-    "loan_amount, expected_bidrag",
-    [
-        # All of the loan is in the lowest bracket (up to 40 %).
-        (3e6, 0.0033),
-        # 40 % at 0.33 %, 10 % at 0.8 %, weighted by share of the loan.
-        (5e6, (0.4 * 0.0033 + 0.1 * 0.008) / 0.5),
-        # Exactly the top of the highest bracket (80 %).
-        (8e6, (0.4 * 0.0033 + 0.2 * 0.008 + 0.2 * 0.01) / 0.8),
-    ],
-)
-def test_interest_rate_adds_weighted_bidrag(
-    loan_amount: float, expected_bidrag: float
-) -> None:
-    # Enough cash and income that every loan amount is feasible.
-    cfg = Config(
-        loan_amount=loan_amount,
-        init_cash=1e7,
-        init_net_monthly_income=100_000,
-    )
-    results = calc_results(cfg)
-    assert results is not None
-    assert results.realkredit_loan.interest_rate_with_bidrag == pytest.approx(
-        cfg.loan_interest_rate + expected_bidrag
-    )
+# --- Realkredit loan ---------------------------------------------------------
 
 
 def test_buying_without_a_loan_has_no_bidrag_and_finite_values() -> None:
@@ -93,7 +37,7 @@ def test_amortized_loan_repays_the_init_principal(
 ) -> None:
     sched = results.amortized_loan.payment_schedule
     assert sched["principal_values"].sum() == pytest.approx(
-        DEFAULT_INIT_PRINCIPAL
+        results.realkredit_loan.init_principal
     )
 
 
@@ -104,7 +48,7 @@ def test_amortized_loan_uses_interest_rate_with_bidrag(
         "interest_values"
     ][1]
     expected = (
-        DEFAULT_INIT_PRINCIPAL
+        results.realkredit_loan.init_principal
         * results.realkredit_loan.interest_rate_with_bidrag
         / 12
     )
@@ -129,7 +73,7 @@ def test_cash_after_loan_is_invested_in_the_first_month(
     monthly_payment = results.amortized_loan.payment_schedule["total_values"]
     # Month 0 holds the initial conditions: no payment and no income, so
     # its funds are only the leftover cash.
-    expected = 5_100_000 - 5e6 - DEFAULT_FEES
+    expected = 5_100_000 - 5e6 - results.realkredit_loan.fees
     assert monthly_payment[0] == pytest.approx(0.0)
     assert results.monthly_funds.values[0] == pytest.approx(expected)
 

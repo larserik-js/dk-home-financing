@@ -4,6 +4,7 @@ import numpy as np
 
 from .amortization import AmortizedLoan, PaymentSchedule
 from .config import Config
+from .realkredit import RealkreditLoan
 from .sequences import (
     MonthlySequence,
     YearlySequence,
@@ -14,137 +15,8 @@ from .indexation import index_amounts
 from .typing_aliases import FloatArray
 
 
-class _RealkreditLoanFees:
-    def __init__(self, nominal_loan_amount: float) -> None:
-        self._nominal_loan_amount = nominal_loan_amount
-        self._tinglysningsafgift = self._calc_tinglysningsafgift()
-        self._ekspeditionsgebyr = 9000
-        self._kurtage = self._calc_kurtage()
-        self._kurssikring = self._calc_kurssikring()
-        self._lawyer_fees = 8000
-        self._tot_fees = self._calc_tot_fees()
-
-    def _calc_tinglysningsafgift(self) -> float:
-        # 2026 rates (Skattestyrelsen: the variable rate on pant i fast
-        # ejendom fell from 1.45 % to 1.25 % on 1 January 2026; the fixed
-        # fee is unchanged).
-        fixed_fee = 1825
-        variable_rate = 0.0125
-        tinglysningsafgift = (
-            fixed_fee + variable_rate * self._nominal_loan_amount
-        )
-        reduced_tinglysningsafgift = 0.25 * tinglysningsafgift
-        return reduced_tinglysningsafgift
-
-    def _calc_kurtage(self) -> float:
-        kurtage = 0.0015 * self._nominal_loan_amount
-        return kurtage
-
-    def _calc_kurssikring(self) -> float:
-        kurssikring = 0.005 * self._nominal_loan_amount
-        return kurssikring
-
-    def _calc_tot_fees(self) -> float:
-        if not np.isclose(self._nominal_loan_amount, 0.0):
-            tot_fees = (
-                self._tinglysningsafgift
-                + self._ekspeditionsgebyr
-                + self._kurtage
-                + self._kurssikring
-                + self._lawyer_fees
-            )
-        else:
-            tot_fees = 0.0
-        return tot_fees
-
-    @property
-    def tot_fees(self) -> float:
-        return self._tot_fees
-
-
-class _RealkreditLoan:
-    def __init__(
-        self,
-        loan_amount: float,
-        home_price: float,
-        nominal_interest_rate: float,
-    ) -> None:
-        self._nominal_loan_amount = loan_amount
-        self._loan_to_value_ratio = loan_amount / home_price
-        self._down_payment = home_price - self._nominal_loan_amount
-        self._bidrag = self._calc_bidrag()
-        self._kurstab = self._calc_kurstab()
-        self._kursskaering = self._calc_kursskaering()
-        self._expenses = self._calc_expenses()
-        self._init_principal = self._calc_init_principal()
-        self._fees = _RealkreditLoanFees(self._nominal_loan_amount).tot_fees
-        self._nominal_interest_rate = nominal_interest_rate
-        self._interest_rate_with_bidrag = (
-            self._calc_interest_rate_with_bidrag()
-        )
-
-    def _calc_bracket_weights(self) -> FloatArray:
-        brackets = np.array([0.4, 0.6, 0.8])
-        if np.isclose(self._loan_to_value_ratio, 0.0):
-            return np.zeros_like(brackets)
-        diffs = np.diff(brackets, prepend=0.0)
-        residuals = np.maximum(
-            self._loan_to_value_ratio
-            - np.array([0.0, brackets[0], brackets[1]]),
-            0.0,
-        )
-        values = np.minimum(diffs, residuals)
-        weights = values / self._loan_to_value_ratio
-        return weights
-
-    def _calc_bidrag(self) -> float:
-        rates = np.array([0.0033, 0.008, 0.01])
-        weights = self._calc_bracket_weights()
-        bidrag = np.sum(weights * rates)
-        return bidrag
-
-    def _calc_interest_rate_with_bidrag(self) -> float:
-        interest_rate_with_bidrag = self._nominal_interest_rate + self._bidrag
-        return interest_rate_with_bidrag
-
-    def _calc_kurstab(self) -> float:
-        kurstab = 0.02 * self._nominal_loan_amount
-        return kurstab
-
-    def _calc_kursskaering(self) -> float:
-        kursskaering = 0.0025 * self._nominal_loan_amount
-        return kursskaering
-
-    def _calc_expenses(self) -> float:
-        expenses = self._kurstab + self._kursskaering
-        return expenses
-
-    def _calc_init_principal(self) -> float:
-        return self._nominal_loan_amount + self._expenses
-
-    @property
-    def loan_to_value_ratio(self) -> float:
-        return self._loan_to_value_ratio
-
-    @property
-    def down_payment(self) -> float:
-        return self._down_payment
-
-    @property
-    def init_principal(self) -> float:
-        return self._init_principal
-
-    @property
-    def fees(self) -> float:
-        return self._fees
-
-    @property
-    def interest_rate_with_bidrag(self) -> float:
-        return self._interest_rate_with_bidrag
-
-
 def _calc_cash_after_loan(
-    init_cash: float, realkredit_loan: _RealkreditLoan
+    init_cash: float, realkredit_loan: RealkreditLoan
 ) -> float:
     cash_after_loan = (
         init_cash - realkredit_loan.down_payment - realkredit_loan.fees
@@ -369,7 +241,7 @@ class _NetFinancialValues(MonthlySequence):
 @dataclass
 class Results:
     home_values: _HomeValues
-    realkredit_loan: _RealkreditLoan
+    realkredit_loan: RealkreditLoan
     amortized_loan: AmortizedLoan
     monthly_funds: _MonthlyFunds
     net_investment_values: _NetFinancialValues
@@ -412,7 +284,7 @@ def calc_results(cfg: Config) -> Results | None:
     Monthly shortfalls later on do not stop the calculation; see
     `Results.first_shortfall_month`.
     """
-    realkredit_loan = _RealkreditLoan(
+    realkredit_loan = RealkreditLoan(
         cfg.loan_amount, cfg.home_price, cfg.loan_interest_rate
     )
     amortized_loan = AmortizedLoan(
