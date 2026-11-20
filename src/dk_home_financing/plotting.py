@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-from .home_financing import Results
+from .scenario import Results
 from .sequences import (
     MonthlySequence,
     PointSequence,

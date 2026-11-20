@@ -8,8 +8,7 @@ from typing import Literal, get_args, get_origin
 from pydantic import ValidationError
 from pydantic_core import ErrorDetails
 
-from . import home_financing
-from . import config, plotting
+from . import config, plotting, scenario
 from .config import Config as Cfg
 from .output import OutputManager
 
@@ -185,7 +184,7 @@ def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
     return cfg, output_dir
 
 
-def _print_info(cfg: Cfg, results: home_financing.Results) -> None:
+def _print_info(cfg: Cfg, results: scenario.Results) -> None:
     loan = results.realkredit_loan
     print(f"- Initial cash = {cfg.init_cash:.2f} DKK.")
     print(f"- Home price = {cfg.home_price:.2f} DKK.")
@@ -226,7 +225,7 @@ def _print_info(cfg: Cfg, results: home_financing.Results) -> None:
 def main(argv: list[str] | None = None) -> int:
     cfg, output_dir = _params_from_cli(argv)
 
-    results = home_financing.calc_results(cfg)
+    results = scenario.calc_results(cfg)
     if results is None:
         print(
             "Not affordable: the cash does not cover the down payment and "

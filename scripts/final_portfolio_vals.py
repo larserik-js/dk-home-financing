@@ -8,7 +8,7 @@ from matplotlib.figure import Figure
 import numpy as np
 import pandas as pd
 
-from dk_home_financing import home_financing
+from dk_home_financing import scenario
 from dk_home_financing.config import Config
 from dk_home_financing.output import OutputManager
 from dk_home_financing.typing_aliases import FloatArray
@@ -44,7 +44,7 @@ def _make_configs(
 
 
 def _get_final_val(cfg: Config) -> float:
-    results = home_financing.calc_results(cfg)
+    results = scenario.calc_results(cfg)
     # Shortfalls count as not affordable here, as before.
     if results is not None and results.first_shortfall_month is None:
         final_val = results.total_values.values[-1]

@@ -22,11 +22,20 @@ Dependencies are managed with `uv` (Python 3.12).
   (`cli.py`, a `[project.scripts]` entry point); `scripts/` holds the
   research scripts. Generated files go to `outputs/` (gitignored) via
   `output.OutputManager`.
+- Public API in `__init__.py`: `Config`, `calc_results`, `Results`,
+  `plot`. Danish terms in names are intentional.
+- **Inputs** (`config.py`): `Config` (Pydantic); rate fields carry
+  `json_schema_extra=FRACTION` so UIs can show them in percent.
+- **Scenario** (`scenario.py`): `calc_results` wires the parts together
+  into `Results`. The parts, each a time series:
+  `realkredit` (loan, bidrag, fees) + `amortization` (annuity schedule),
+  `home` (values, ejendomsværdiskat and grundskyld), `cashflow` (income,
+  expenses, interest deduction), `investments` (returns, equity tax).
 - **Time series** (`sequences.py`): `MonthlySequence` / `YearlySequence` /
-  `TotalValues` subclass `PointSequence` and implement `_calc_values`;
-  `amortization.AmortizedLoan` and the `home_financing` classes build on them.
-- `home_financing` models Danish realkredit loans and taxes (Danish terms in
-  names are intentional); `tax` holds the bracket tax functions and rates.
+  `TotalValues` subclass `PointSequence` and implement `_calc_values`.
+  `indexation` grows amounts yearly; `tax` holds rates and bracket taxes.
+- **Presentation**: `plotting.plot` (matplotlib) and `cli.py`; imports
+  point one way: config <- parts <- scenario <- plotting/cli.
 - `scripts/real_estate_returns.py` is a self-contained Boliga scraper with a
   parquet cache in the user cache dir.
 

@@ -8,7 +8,7 @@ from matplotlib.figure import Figure
 
 from dk_home_financing import plotting
 from dk_home_financing.config import Config
-from dk_home_financing.home_financing import calc_results
+from dk_home_financing.scenario import calc_results
 
 matplotlib.use("Agg")
 
