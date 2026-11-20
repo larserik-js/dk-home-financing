@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from matplotlib.figure import Figure
 
-from dk_home_financing import home_financing
+from dk_home_financing import plotting
 from dk_home_financing.config import Config
 from dk_home_financing.home_financing import calc_results
 
@@ -17,7 +17,7 @@ matplotlib.use("Agg")
 def fig() -> Iterator[Figure]:
     results = calc_results(Config())
     assert results is not None
-    fig = home_financing.plot(results)
+    fig = plotting.plot(results)
     yield fig
     plt.close(fig)
 
@@ -41,7 +41,7 @@ def test_plot_marks_the_first_shortfall_month() -> None:
     # Income too low to cover the payment: the shortfall starts in month 1.
     results = calc_results(Config(init_net_monthly_income=25_000))
     assert results is not None
-    fig = home_financing.plot(results)
+    fig = plotting.plot(results)
     shortfall_lines = [
         line
         for line in fig.axes[0].get_lines()

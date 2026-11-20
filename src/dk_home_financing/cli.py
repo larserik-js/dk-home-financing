@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from pydantic_core import ErrorDetails
 
 from . import home_financing
-from . import config
+from . import config, plotting
 from .config import Config as Cfg
 from .output import OutputManager
 
@@ -237,7 +237,7 @@ def main(argv: list[str] | None = None) -> int:
 
     _print_info(cfg, results)
 
-    fig = home_financing.plot(results)
+    fig = plotting.plot(results)
 
     output = OutputManager(base_dir=str(output_dir))
     output_path = output.file_path("home_financing.pdf")
