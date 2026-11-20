@@ -38,7 +38,7 @@ class Config(BaseModel):
         description="Monthly household spending, excluding mortgage payments"
         " and home taxes: the rådighedsbeløb (what banks require to be left"
         " after housing costs) plus any other non-housing fixed expenses"
-        " (grows by inflation_rate)",
+        " (grows with inflation)",
     )
     wage_growth_rate: float = Field(
         0.03,
@@ -64,7 +64,8 @@ class Config(BaseModel):
     interest_only_years: int = Field(
         0,
         ge=0,
-        description="Number of interest-only years (less than n_years)",
+        description="Number of interest-only years (fewer than the years"
+        " simulated)",
     )
     loan_interest_rate: float = Field(
         0.04, ge=0, description="The nominal annual loan interest rate"
@@ -86,7 +87,7 @@ class Config(BaseModel):
         gt=_RATE_FLOOR,
         description="The effective annual growth rate of national home"
         " prices, which the ejendomsværdiskat cutoff follows (applied once a"
-        " year; the local home_appreciation_rate can differ). Default 3 %:"
+        " year; the local home appreciation rate can differ). Default 3 %:"
         " an assumption, not taken from a source",
     )
     financial_return_rate: float = Field(
@@ -104,7 +105,10 @@ class Config(BaseModel):
     @model_validator(mode="after")
     def _check_interest_only_years(self) -> Self:
         if self.interest_only_years >= self.n_years:
-            raise ValueError("interest_only_years must be less than n_years")
+            raise ValueError(
+                "the interest-only period must be shorter than the years"
+                " simulated"
+            )
         return self
 
 

@@ -51,7 +51,9 @@ def test_config_rejects_out_of_range_values(invalid: dict[str, float]) -> None:
 
 
 def test_config_rejects_interest_only_years_not_below_duration() -> None:
-    with pytest.raises(ValidationError, match="interest_only_years"):
+    with pytest.raises(
+        ValidationError, match="interest-only period must be shorter"
+    ):
         Config(n_years=10, interest_only_years=10)
 
 

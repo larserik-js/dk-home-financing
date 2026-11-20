@@ -80,8 +80,8 @@ def test_inconsistent_values_exit_with_the_validator_message(
         cli.main(["--years", "10", "--interest-only", "10"])
     assert exc_info.value.code == 2
     assert (
-        "homefin: error: interest_only_years must be less than n_years"
-        in capsys.readouterr().err
+        "homefin: error: the interest-only period must be shorter than the"
+        " years simulated" in capsys.readouterr().err
     )
 
 
