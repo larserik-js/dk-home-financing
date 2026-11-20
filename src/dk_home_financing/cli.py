@@ -27,8 +27,30 @@ def _arg_choices(annotation: object) -> tuple[object, ...] | None:
     return None
 
 
-def _option_name(field_name: str) -> str:
-    return f"--{field_name.replace('_', '-')}"
+# Option names per Config field: shorter than the field names, with a
+# one-letter flag for the most used parameters.
+_OPTION_NAMES: dict[str, tuple[str, ...]] = {
+    "home_price": ("-p", "--price"),
+    "init_cash": ("--cash",),
+    "init_net_monthly_income": ("--income",),
+    "init_monthly_living_expenses": ("--expenses",),
+    "wage_growth_rate": ("--wage-growth",),
+    "inflation_rate": ("--inflation",),
+    "loan_amount": ("-l", "--loan"),
+    "n_years": ("--years",),
+    "interest_only_years": ("--interest-only",),
+    "loan_interest_rate": ("--loan-rate",),
+    "home_appreciation_rate": ("-a", "--appreciation"),
+    "equity_tax_cutoff_growth_rate": ("--equity-cutoff-growth",),
+    "national_home_price_growth_rate": ("--national-price-growth",),
+    "financial_return_rate": ("--return",),
+    "n_adults": ("--adults",),
+}
+
+
+def _option_label(field_name: str) -> str:
+    """The option as argparse names it in errors, e.g. -p/--price."""
+    return "/".join(_OPTION_NAMES[field_name])
 
 
 def _format_error(error: ErrorDetails) -> str:
@@ -36,13 +58,14 @@ def _format_error(error: ErrorDetails) -> str:
     if not error["loc"]:
         # A model validator: the message names the fields.
         return message
-    return f"argument {_option_name(str(error['loc'][0]))}: {message}"
+    return f"argument {_option_label(str(error['loc'][0]))}: {message}"
 
 
 def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
     """Return the scenario and the folder to save the plot in."""
     parser = argparse.ArgumentParser(prog="homefin")
     parser.add_argument(
+        "-o",
         "--output",
         type=Path,
         default=Path("."),
@@ -54,11 +77,16 @@ def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
     for name, field in Cfg.model_fields.items():
         # argparse %-formats help strings; escape the literal %.
         description = field.description or ""
-        # argparse maps --init-cash back to the field name init_cash.
+        names = _OPTION_NAMES[name]
+        choices = _arg_choices(field.annotation)
+        # Show the choices ({1,2}) instead of a name in the usage.
+        metavar = None if choices else names[-1][2:].replace("-", "_").upper()
         parser.add_argument(
-            _option_name(name),
+            *names,
+            dest=name,
+            metavar=metavar,
             type=_arg_type(field.annotation),
-            choices=_arg_choices(field.annotation),
+            choices=choices,
             default=field.default,
             help=description.replace("%", "%%"),
         )

@@ -19,16 +19,16 @@ uv tool install .
 ## Quickstart
 `homefin` models the financing of a Danish home purchase, prints a summary
 and saves a plot, `home_financing.pdf`, in the current folder (or the
-folder given with `--output`). Every parameter has a default; list them
-with `--help`:
+folder given with `-o`/`--output`). Every parameter has a default; list
+them with `--help`. The most used ones have one-letter flags: `-p` (home
+price), `-l` (loan amount) and `-a` (home appreciation rate).
 ```sh
 uv run homefin --help
 ```
 
 Example: a 6M DKK home with a 4.8M DKK loan and 1.5M DKK in cash:
 ```console
-$ uv run homefin --home-price 6000000 --loan-amount 4800000 \
-    --init-cash 1500000 --output plots
+$ uv run homefin -p 6000000 -l 4800000 --cash 1500000 -o plots
 - Initial cash = 1500000.00 DKK.
 - Home price = 6000000.00 DKK.
 - Take a loan of 4908000.00 DKK, corresponding to 80% of the price, kurstab and kursskæring included.
@@ -43,10 +43,10 @@ Saved plot to plots/home_financing.pdf.
 
 Invalid values are reported per option, with exit code 2:
 ```console
-$ uv run homefin --home-price 0
-usage: homefin [-h] [--output DIR] [--home-price HOME_PRICE]
+$ uv run homefin -p 0
+usage: homefin [-h] [-o DIR] [-p PRICE] [--cash CASH] [--income INCOME]
 ...
-homefin: error: argument --home-price: Input should be greater than 0
+homefin: error: argument -p/--price: Input should be greater than 0
 ```
 
 ## Research scripts
