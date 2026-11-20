@@ -39,7 +39,10 @@ def test_n_adults_rejects_values_outside_its_choices(
     with pytest.raises(SystemExit) as exc_info:
         cli.main(["--adults", "3"])
     assert exc_info.value.code == 2
-    assert "invalid choice: 3 (choose from 1, 2)" in capsys.readouterr().err
+    # Newer Python patch releases quote the value ('3'); match either.
+    err = capsys.readouterr().err
+    assert "argument --adults: invalid choice:" in err
+    assert "(choose from 1, 2)" in err
 
 
 def test_plot_is_saved_in_the_current_folder_by_default(
