@@ -5,3 +5,6 @@ __pycache__/
 src/dk_home_financing.egg-info
 
 outputs/
+
+# Plots that homefin saves in the current folder
+*.pdf
