@@ -44,11 +44,6 @@ class PointSequence(ABC):
         return self._values
 
 
-class ContinuousSequence(PointSequence):
-    def __init__(self, n_years: int) -> None:
-        self._ts = np.linspace(0.0, n_years, 1000)
-
-
 class MonthlySequence(PointSequence):
     def __init__(self, n_years: int) -> None:
         self._ts = np.linspace(0.0, n_years, 12 * n_years + 1)

@@ -89,19 +89,3 @@ class AmortizedLoan(MonthlySequence):
         principal_vals = self.payment_schedule["principal_values"]
         remaining_debt_vals = principal_vals.cumsum() - principal_vals.sum()
         return remaining_debt_vals
-
-    def print_schedule(self) -> None:
-        for month, (principal, interest, total) in enumerate(
-            zip(
-                self.payment_schedule["principal_values"],
-                self.payment_schedule["interest_values"],
-                self.payment_schedule["total_values"],
-            )
-        ):
-            if month == 0:
-                continue
-            print(
-                f"{month}: {principal:.2f} (principal) + "
-                + f"{interest:.2f} (interest) "
-                f"= {total:.2f} (total)"
-            )

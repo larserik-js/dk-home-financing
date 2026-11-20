@@ -10,7 +10,6 @@ from pydantic.json_schema import JsonDict
 
 from .amortization import AmortizedLoan, PaymentSchedule
 from .sequences import (
-    ContinuousSequence,
     MonthlySequence,
     YearlySequence,
     TotalValues,
@@ -487,9 +486,7 @@ class _Artist:
         self.marker = self._get_marker()
 
     def _get_marker(self) -> str | None:
-        if isinstance(self.point_seq, ContinuousSequence):
-            marker = None
-        elif isinstance(self.point_seq, MonthlySequence):
+        if isinstance(self.point_seq, MonthlySequence):
             marker = None
         elif isinstance(self.point_seq, YearlySequence):
             marker = "x"
