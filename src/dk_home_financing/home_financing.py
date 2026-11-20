@@ -586,6 +586,23 @@ class Results:
     # the financial return rate.
     first_shortfall_month: int | None
 
+    @property
+    def init_investment(self) -> float:
+        """Cash invested at the start, after the loan and its fees."""
+        return float(self.monthly_funds.values[0])
+
+    @property
+    def first_monthly_payment(self) -> float:
+        """Loan payment in the first month (index 0 is the start).
+
+        It rises after an interest-only period.
+        """
+        return float(self.amortized_loan.payment_schedule["total_values"][1])
+
+    @property
+    def final_net_worth(self) -> float:
+        return float(self.total_values.values[-1])
+
 
 def _first_shortfall_month(monthly_funds: FloatArray) -> int | None:
     shortfall_months = np.flatnonzero(monthly_funds < 0.0)
