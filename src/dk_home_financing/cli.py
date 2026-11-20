@@ -74,6 +74,13 @@ _OPTION_GROUPS: dict[str, tuple[str, ...]] = {
 }
 
 
+def _format_default(value: object) -> str:
+    # Whole-number floats such as 1e7 print as 10000000, as typed.
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
 def _option_label(field_name: str) -> str:
     """The option as argparse names it in errors, e.g. -p/--price."""
     return "/".join(_OPTION_NAMES[field_name])
@@ -89,8 +96,8 @@ def _format_error(error: ErrorDetails) -> str:
 
 def _add_field_option(group: argparse._ArgumentGroup, name: str) -> None:
     field = Cfg.model_fields[name]
-    # argparse %-formats help strings; escape the literal %.
-    description = field.description or ""
+    default = _format_default(field.default)
+    help_text = f"{field.description or ''} (default: {default})"
     names = _OPTION_NAMES[name]
     choices = _arg_choices(field.annotation)
     # Show the choices ({1,2}) instead of a name in the usage.
@@ -102,7 +109,8 @@ def _add_field_option(group: argparse._ArgumentGroup, name: str) -> None:
         type=_arg_type(field.annotation),
         choices=choices,
         default=field.default,
-        help=description.replace("%", "%%"),
+        # argparse %-formats help strings; escape the literal %.
+        help=help_text.replace("%", "%%"),
     )
 
 
@@ -115,8 +123,8 @@ def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
         type=Path,
         default=Path("."),
         metavar="DIR",
-        help="Folder to save home_financing.pdf in (created if missing;"
-        " default: the current folder)",
+        help="Folder to save home_financing.pdf in, created if missing"
+        " (default: the current folder)",
     )
 
     for title, field_names in _OPTION_GROUPS.items():

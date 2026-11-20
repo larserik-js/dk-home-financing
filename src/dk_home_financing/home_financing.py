@@ -44,14 +44,14 @@ class Config(BaseModel):
         0.03,
         gt=_RATE_FLOOR,
         description="The effective annual growth rate of net income, applied"
-        " once a year. Default 3 %: an assumed long-run Danish nominal wage"
+        " once a year. The default is an assumed long-run Danish nominal wage"
         " growth, not taken from a source",
     )
     inflation_rate: float = Field(
         0.02,
         gt=_RATE_FLOOR,
         description="The effective annual growth rate of living expenses,"
-        " applied once a year. Default 2 %: an assumption anchored to the"
+        " applied once a year. The default is an assumption anchored to the"
         " ECB's inflation target (the krone is pegged to the euro)",
     )
     loan_amount: float = Field(5e6, ge=0, description="The loan amount")
@@ -79,7 +79,7 @@ class Config(BaseModel):
         0.03,
         gt=_RATE_FLOOR,
         description="The effective annual growth rate of the national equity"
-        " tax cutoff (applied once a year). Default 3 %: an assumption, not"
+        " tax cutoff (applied once a year). The default is an assumption, not"
         " taken from a source",
     )
     national_home_price_growth_rate: float = Field(
@@ -87,7 +87,7 @@ class Config(BaseModel):
         gt=_RATE_FLOOR,
         description="The effective annual growth rate of national home"
         " prices, which the ejendomsværdiskat cutoff follows (applied once a"
-        " year; the local home appreciation rate can differ). Default 3 %:"
+        " year; the local home appreciation rate can differ). The default is"
         " an assumption, not taken from a source",
     )
     financial_return_rate: float = Field(

@@ -133,3 +133,16 @@ def test_help_shows_the_options_under_group_headings(
     assert "--price" in home_section
     assert "--return" in growth_section
     assert "--price" not in growth_section
+
+
+def test_help_shows_every_default(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["--help"])
+    # argparse wraps the help texts; compare without line breaks.
+    out = " ".join(capsys.readouterr().out.split())
+    assert out.count("(default: ") == len(Config.model_fields) + 1
+    assert "The home price (default: 10000000)" in out
+    assert "(default: 2)" in out
+    assert "(default: 0.07)" in out
