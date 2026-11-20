@@ -89,7 +89,7 @@ def _print_info(cfg: Cfg, results: home_financing.Results) -> None:
         + "as down payment."
     )
     print(
-        f"- Invest {results.init_investment} DKK "
+        f"- Invest {results.init_investment:.2f} DKK "
         + "(available cash after loan plus residual income)."
     )
     print(
@@ -97,7 +97,7 @@ def _print_info(cfg: Cfg, results: home_financing.Results) -> None:
         + "in loan payments "
         "(increases after interest-only period)!"
     )
-    print("- Each month, invest the residual household income).")
+    print("- Each month, invest the residual household income.")
     print(
         f"- Final net worth after {cfg.n_years} years: "
         + f"{results.final_net_worth:.2f} DKK."

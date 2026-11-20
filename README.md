@@ -36,7 +36,7 @@ $ uv run homefin --home-price 6000000 --loan-amount 4800000 \
 - Buy the home with the borrowed money, and 1200000.00 DKK as down payment.
 - Invest 236343.75 DKK (available cash after loan plus residual income).
 - Each month, pay 25204.60 DKK in loan payments (increases after interest-only period)!
-- Each month, invest the residual household income).
+- Each month, invest the residual household income.
 - Final net worth after 30 years: 60298168.67 DKK.
 Saved plot to plots/home_financing.pdf.
 ```
