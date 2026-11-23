@@ -4,6 +4,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from dk_home_financing.config import Config
+from dk_home_financing.scenario import calc_results
 from dk_home_financing.fields import field_choices, is_fraction
 
 APP_PATH = Path(__file__).parents[1] / "streamlit_app.py"
@@ -72,3 +73,33 @@ def test_an_unaffordable_home_is_reported(at: AppTest) -> None:
         "Not affordable: the cash does not cover the down payment and fees."
     ]
     assert not at.get("image")
+
+
+def test_the_summary_shows_the_key_figures(at: AppTest) -> None:
+    results = calc_results(Config())
+    assert results is not None
+    metrics = {metric.label: metric.value for metric in at.metric}
+    assert metrics["Net worth after 30 years"] == (
+        f"{results.final_net_worth:,.0f} DKK"
+    )
+    assert metrics["First monthly payment"] == (
+        f"{results.first_monthly_payment:,.0f} DKK"
+    )
+    assert list(metrics) == [
+        "Net worth after 30 years",
+        "First monthly payment",
+        "Initial investment",
+        "Loan principal",
+        "Down payment",
+        "Loan fees",
+    ]
+    assert not at.warning
+
+
+def test_a_shortfall_shows_a_warning(at: AppTest) -> None:
+    # Income too low to cover the payment: the shortfall starts in month 1.
+    at.number_input(key="init_net_monthly_income").set_value(25_000).run()
+    assert [warning.value for warning in at.warning] == [
+        "The monthly funds go negative from month 1 (year 1); later values"
+        " are rough."
+    ]
