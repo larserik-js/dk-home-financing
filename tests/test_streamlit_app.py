@@ -50,9 +50,6 @@ def test_an_invalid_field_is_reported_with_its_label(at: AppTest) -> None:
     assert not at.get("image")
 
 
-@pytest.mark.xfail(
-    strict=True, reason="the app shows the limit as a fraction (-1)"
-)
 def test_a_rate_limit_is_reported_in_percent(at: AppTest) -> None:
     at.number_input(key="home_appreciation_rate").set_value(-150).run()
     assert _errors(at) == [

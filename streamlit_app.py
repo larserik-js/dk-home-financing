@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from dk_home_financing import Config, calc_results, plot
 from dk_home_financing.fields import (
     FIELD_GROUPS,
+    error_message,
     field_choices,
     field_type,
     is_fraction,
@@ -90,7 +91,7 @@ except ValidationError as e:
         loc = error["loc"]
         # A model validator has no location; its message names the fields.
         prefix = f"{_LABELS[str(loc[0])]}: " if loc else ""
-        st.error(prefix + error["msg"].removeprefix("Value error, "))
+        st.error(prefix + error_message(error))
     st.stop()
 
 results = calc_results(cfg)
