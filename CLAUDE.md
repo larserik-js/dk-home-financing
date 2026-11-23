@@ -7,6 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Dependencies are managed with `uv` (Python 3.12).
 
 - Install: `uv sync` (also installs the `dev` group: pytest, ruff, mypy)
+- Install with the web app's Streamlit (optional extra `app`):
+  `uv sync --extra app`
 - Tests: `uv run pytest`
 - Single test: `uv run pytest tests/test_tax.py::test_name`
 - Lint: `uv run ruff check .`

@@ -18,6 +18,11 @@ dependencies = [
 [project.scripts]
 homefin = "dk_home_financing.cli:main"
 
+[project.optional-dependencies]
+app = [
+    "streamlit>=1.67.0",
+]
+
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"

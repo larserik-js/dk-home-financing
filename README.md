@@ -10,6 +10,11 @@ cd dk-home-financing
 uv sync
 ```
 
+The web app needs Streamlit, an optional extra; include it with:
+```sh
+uv sync --extra app
+```
+
 To use `homefin` from any folder without `uv run`, install it as a tool
 instead:
 ```sh
