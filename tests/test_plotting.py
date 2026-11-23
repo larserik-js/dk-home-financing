@@ -1,6 +1,3 @@
-from collections.abc import Iterator
-
-import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
@@ -10,16 +7,16 @@ from dk_home_financing import plotting
 from dk_home_financing.config import Config
 from dk_home_financing.scenario import calc_results
 
-matplotlib.use("Agg")
-
 
 @pytest.fixture
-def fig() -> Iterator[Figure]:
+def fig() -> Figure:
     results = calc_results(Config())
     assert results is not None
-    fig = plotting.plot(results)
-    yield fig
-    plt.close(fig)
+    return plotting.plot(results)
+
+
+def test_plot_leaves_no_figure_open_in_pyplot(fig: Figure) -> None:
+    assert plt.get_fignums() == []
 
 
 def test_plot_returns_a_figure_with_one_axes(fig: Figure) -> None:
@@ -47,7 +44,6 @@ def test_plot_marks_the_first_shortfall_month() -> None:
         for line in fig.axes[0].get_lines()
         if line.get_label() == "First shortfall"
     ]
-    plt.close(fig)
     assert len(shortfall_lines) == 1
     np.testing.assert_allclose(
         np.asarray(shortfall_lines[0].get_xdata(), dtype=float), 1 / 12

@@ -1,6 +1,5 @@
 """Plot of a scenario's values over time."""
 
-import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
@@ -95,11 +94,14 @@ def _plot_and_format(ax: Axes, artists: list[_Artist]) -> None:
     ax.set_xlabel("Years")
     ax.set_ylabel("Amount (DKK)")
     ax.legend()
-    plt.tight_layout()
 
 
 def plot(results: Results) -> Figure:
-    fig, ax = plt.subplots(1, figsize=(8, 6))
+    # A bare Figure, not pyplot: pyplot keeps every figure it creates in a
+    # global registry until closed, which a long-running server (Streamlit)
+    # would fill up. savefig and st.pyplot work on it as usual.
+    fig = Figure(figsize=(8, 6))
+    ax = fig.subplots()
 
     artists = [
         _HomeValuesArtist(results.home_values),
@@ -118,5 +120,6 @@ def plot(results: Results) -> Figure:
         )
 
     _plot_and_format(ax, artists)
+    fig.tight_layout()
 
     return fig
