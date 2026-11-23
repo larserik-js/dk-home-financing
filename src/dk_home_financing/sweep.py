@@ -76,3 +76,85 @@ def price_appreciation_grid(
             }
         )
     return pd.DataFrame(rows)
+
+
+def max_loan_to_value_ratio(cfg: Config) -> float:
+    """The highest ratio the household can choose for the home.
+
+    `cfg.loan_amount` is the most the household can borrow; the
+    realkredit limit caps the ratio further.
+    """
+    return min(MAX_LOAN_TO_VALUE_RATIO, cfg.loan_amount / cfg.home_price)
+
+
+def loan_to_value_curve(base: Config, n_ratios: int) -> pd.DataFrame:
+    """Final net worth per loan-to-value ratio for the base scenario.
+
+    The ratios are evenly spaced from 0 to `max_loan_to_value_ratio`;
+    the loan is the ratio times the home price. Returns one row per
+    ratio, with the columns loan_to_value_ratio, loan_amount,
+    final_net_worth and status.
+    """
+    base_fields = base.model_dump()
+    # unique: a zero maximum gives a single ratio, not n_ratios zeros.
+    ratios = np.unique(
+        np.linspace(0.0, max_loan_to_value_ratio(base), n_ratios)
+    )
+    rows = []
+    for ratio in ratios:
+        loan = float(ratio) * base.home_price
+        cfg = Config.model_validate(base_fields | {"loan_amount": loan})
+        value, status = final_outcome(cfg)
+        rows.append(
+            {
+                "loan_to_value_ratio": float(ratio),
+                "loan_amount": loan,
+                "final_net_worth": value,
+                "status": status,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def best_ratio_grid(
+    base: Config,
+    home_prices: Sequence[float],
+    appreciation_rates: Sequence[float],
+    n_ratios: int,
+) -> pd.DataFrame:
+    """The best loan-to-value ratio per home price and appreciation rate.
+
+    Each cell runs `loan_to_value_curve` and picks the ratio with the
+    highest final net worth among the OK scenarios (shortfall values are
+    too rough to compare). Returns one row per combination, with the
+    columns home_price, home_appreciation_rate, best_loan_to_value_ratio,
+    final_net_worth and status: OK if a ratio was found; otherwise NaN,
+    with SHORTFALL if some ratio is affordable, else UNAFFORDABLE.
+    """
+    base_fields = base.model_dump()
+    rows = []
+    for price, rate in product(home_prices, appreciation_rates):
+        cfg = Config.model_validate(
+            base_fields | {"home_price": price, "home_appreciation_rate": rate}
+        )
+        curve = loan_to_value_curve(cfg, n_ratios)
+        ok = curve[curve["status"] == Status.OK]
+        if not ok.empty:
+            best = ok.loc[ok["final_net_worth"].idxmax()]
+            ratio = float(best["loan_to_value_ratio"])
+            value = float(best["final_net_worth"])
+            status = Status.OK
+        else:
+            ratio, value = np.nan, np.nan
+            affordable = (curve["status"] == Status.SHORTFALL).any()
+            status = Status.SHORTFALL if affordable else Status.UNAFFORDABLE
+        rows.append(
+            {
+                "home_price": price,
+                "home_appreciation_rate": rate,
+                "best_loan_to_value_ratio": ratio,
+                "final_net_worth": value,
+                "status": status,
+            }
+        )
+    return pd.DataFrame(rows)
