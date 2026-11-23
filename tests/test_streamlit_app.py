@@ -1,14 +1,67 @@
 from pathlib import Path
 
+import pytest
 from streamlit.testing.v1 import AppTest
+
+from dk_home_financing.config import Config
+from dk_home_financing.fields import field_choices, is_fraction
 
 APP_PATH = Path(__file__).parents[1] / "streamlit_app.py"
 
 
-def test_app_runs_without_errors_and_shows_the_plot() -> None:
-    at = AppTest.from_file(str(APP_PATH)).run()
+@pytest.fixture
+def at() -> AppTest:
+    return AppTest.from_file(str(APP_PATH)).run()
+
+
+def _errors(at: AppTest) -> list[str]:
+    return [error.value for error in at.error]
+
+
+def test_app_runs_without_errors_and_shows_the_plot(at: AppTest) -> None:
     assert not at.exception
     assert not at.error
     assert at.title[0].value == "Danish home financing"
     # st.pyplot renders the figure as an image.
     assert len(at.get("image")) == 1
+
+
+def test_every_config_field_has_a_widget_with_its_default(
+    at: AppTest,
+) -> None:
+    for name, field in Config.model_fields.items():
+        if field_choices(name) is not None:
+            assert at.radio(key=name).value == field.default
+            continue
+        expected = field.default * 100 if is_fraction(name) else field.default
+        assert at.number_input(key=name).value == pytest.approx(expected)
+
+
+def test_rates_are_converted_from_percent(at: AppTest) -> None:
+    # -50 % is valid; -50 as a fraction would be below the -100 % floor.
+    at.number_input(key="home_appreciation_rate").set_value(-50).run()
+    assert not at.error
+
+
+def test_an_invalid_field_is_reported_with_its_label(at: AppTest) -> None:
+    at.number_input(key="home_price").set_value(0).run()
+    assert not at.exception
+    assert _errors(at) == ["Home price (DKK): Input should be greater than 0"]
+    assert not at.get("image")
+
+
+def test_a_model_validator_error_is_reported_without_a_label(
+    at: AppTest,
+) -> None:
+    at.number_input(key="interest_only_years").set_value(30).run()
+    assert _errors(at) == [
+        "the interest-only period must be shorter than the years simulated"
+    ]
+
+
+def test_an_unaffordable_home_is_reported(at: AppTest) -> None:
+    at.number_input(key="init_cash").set_value(0).run()
+    assert _errors(at) == [
+        "Not affordable: the cash does not cover the down payment and fees."
+    ]
+    assert not at.get("image")
