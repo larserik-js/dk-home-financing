@@ -39,6 +39,9 @@ Dependencies are managed with `uv` (Python 3.12).
 - **Time series** (`sequences.py`): `MonthlySequence` / `YearlySequence` /
   `TotalValues` subclass `PointSequence` and implement `_calc_values`.
   `indexation` grows amounts yearly; `tax` holds rates and bracket taxes.
+- **Sweeps** (`sweep.py`): UI-free grids of scenarios that vary some
+  `Config` fields; one table row per scenario, with a `Status` for
+  impossible purchases (NaN) and shortfalls.
 - **Field metadata** (`fields.py`): UI-free display groups, percent
   fields and input types of `Config`, shared by the CLI and the app.
 - **Presentation**: `plotting.plot` (matplotlib), `cli.py`, and the
