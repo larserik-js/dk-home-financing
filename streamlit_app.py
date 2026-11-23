@@ -5,10 +5,13 @@ Streamlit reruns this script from the top on every user interaction, so
 the widget values below are always the current inputs.
 """
 
+import numpy as np
+import plotly.graph_objects as go
 import streamlit as st
 from pydantic import ValidationError
 
 from dk_home_financing import Config, calc_results, plot
+from dk_home_financing.sweep import price_appreciation_grid
 from dk_home_financing.fields import (
     FIELD_GROUPS,
     error_message,
@@ -98,47 +101,139 @@ except ValidationError as e:
         st.error(prefix + error_message(error))
     st.stop()
 
-results = calc_results(cfg)
-if results is None:
-    st.error(
-        "Not affordable: the cash does not cover the down payment and fees."
+
+def _show_scenario(cfg: Config) -> None:
+    """The scenario tab: key figures and values over time."""
+    results = calc_results(cfg)
+    if results is None:
+        st.error(
+            "Not affordable: the cash does not cover the down payment and fees."
+        )
+        return
+
+    loan = results.realkredit_loan
+    # Two rows of three; st.columns stack on narrow screens.
+    row1 = st.columns(3)
+    row1[0].metric(
+        f"Net worth after {cfg.n_years} years",
+        _dkk(results.final_net_worth),
+        help="Home value plus investments, minus the remaining loan",
     )
-    st.stop()
+    row1[1].metric(
+        "First monthly payment",
+        _dkk(results.first_monthly_payment),
+        help="Rises after an interest-only period",
+    )
+    row1[2].metric(
+        "Initial investment",
+        _dkk(results.init_investment),
+        help="Cash left after the down payment and loan fees",
+    )
+    row2 = st.columns(3)
+    row2[0].metric(
+        "Loan principal",
+        _dkk(loan.init_principal),
+        help=f"{loan.loan_to_value_ratio:.0%} of the price, kurstab and"
+        " kursskæring included",
+    )
+    row2[1].metric("Down payment", _dkk(loan.down_payment))
+    row2[2].metric("Loan fees", _dkk(loan.fees))
+
+    if results.first_shortfall_month is not None:
+        month = results.first_shortfall_month
+        st.warning(
+            f"The monthly funds go negative from month {month} (year"
+            f" {(month - 1) // 12 + 1}); later values are rough."
+        )
+
+    st.pyplot(plot(results))
 
 
-loan = results.realkredit_loan
-# Two rows of three; st.columns stack on narrow screens.
-row1 = st.columns(3)
-row1[0].metric(
-    f"Net worth after {cfg.n_years} years",
-    _dkk(results.final_net_worth),
-    help="Home value plus investments, minus the remaining loan",
-)
-row1[1].metric(
-    "First monthly payment",
-    _dkk(results.first_monthly_payment),
-    help="Rises after an interest-only period",
-)
-row1[2].metric(
-    "Initial investment",
-    _dkk(results.init_investment),
-    help="Cash left after the down payment and loan fees",
-)
-row2 = st.columns(3)
-row2[0].metric(
-    "Loan principal",
-    _dkk(loan.init_principal),
-    help=f"{loan.loan_to_value_ratio:.0%} of the price, kurstab and"
-    " kursskæring included",
-)
-row2[1].metric("Down payment", _dkk(loan.down_payment))
-row2[2].metric("Loan fees", _dkk(loan.fees))
+def _show_price_appreciation(cfg: Config) -> None:
+    """The heatmap tab: final net worth per home price and appreciation."""
+    st.caption(
+        "Final net worth for each home price and appreciation rate, with"
+        " the other inputs, including the loan amount, from the sidebar."
+        " Blank cells: the loan is above 80 % of the price, or the cash"
+        " does not cover the down payment and fees."
+    )
+    price_range = st.slider(
+        "Home prices (M DKK)",
+        1.0,
+        30.0,
+        (5.0, 13.0),
+        step=0.25,
+        key="price_range",
+    )
+    rate_range = st.slider(
+        "Appreciation rates (%/year)",
+        -5.0,
+        15.0,
+        (2.0, 8.0),
+        step=0.5,
+        key="rate_range",
+    )
+    n_steps = st.slider("Steps per axis", 2, 25, 10, key="n_steps")
 
-if results.first_shortfall_month is not None:
-    month = results.first_shortfall_month
-    st.warning(
-        f"The monthly funds go negative from month {month} (year"
-        f" {(month - 1) // 12 + 1}); later values are rough."
+    prices = np.linspace(*price_range, n_steps) * 1e6
+    rates = np.linspace(*rate_range, n_steps) / 100
+    df = price_appreciation_grid(cfg, prices, rates)
+
+    # Rows: appreciation rates (y); columns: home prices (x).
+    values = df.pivot(
+        index="home_appreciation_rate",
+        columns="home_price",
+        values="final_net_worth",
+    )
+    statuses = df.pivot(
+        index="home_appreciation_rate", columns="home_price", values="status"
+    )
+    fig = go.Figure(
+        go.Heatmap(
+            x=values.columns.to_numpy() / 1e6,
+            y=values.index.to_numpy() * 100,
+            z=values.to_numpy(),
+            customdata=statuses.to_numpy(),
+            colorscale="Viridis",
+            colorbar={"title": "DKK"},
+            hovertemplate="Home price: %{x:.2f}M DKK<br>"
+            "Appreciation: %{y:.1f} %/year<br>"
+            "Net worth: %{z:,.0f} DKK<br>"
+            "Status: %{customdata}<extra></extra>",
+        )
+    )
+    fig.update_layout(
+        xaxis_title="Home price (M DKK)",
+        yaxis_title="Home appreciation (%/year)",
     )
 
-st.pyplot(plot(results))
+    if df["final_net_worth"].isna().all():
+        st.warning("No combination in these ranges is possible.")
+    else:
+        best = df.loc[df["final_net_worth"].idxmax()]
+        best_value = float(best["final_net_worth"])
+        best_price = float(best["home_price"])
+        best_rate = float(best["home_appreciation_rate"])
+        fig.add_trace(
+            go.Scatter(
+                x=[best_price / 1e6],
+                y=[best_rate * 100],
+                mode="markers",
+                marker={"symbol": "star", "size": 14, "color": "white"},
+                name="Highest net worth",
+                hoverinfo="skip",
+            )
+        )
+        columns = st.columns(3)
+        columns[0].metric("Highest net worth", _dkk(best_value))
+        columns[1].metric("At home price", _dkk(best_price))
+        columns[2].metric("At appreciation", f"{best_rate:.1%}/year")
+
+    st.plotly_chart(fig)
+
+
+scenario_tab, price_tab = st.tabs(["Scenario", "Price × appreciation"])
+with scenario_tab:
+    _show_scenario(cfg)
+with price_tab:
+    _show_price_appreciation(cfg)

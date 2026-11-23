@@ -1,10 +1,12 @@
 from pathlib import Path
 
+import numpy as np
 import pytest
 from streamlit.testing.v1 import AppTest
 
 from dk_home_financing.config import Config
 from dk_home_financing.scenario import calc_results
+from dk_home_financing.sweep import price_appreciation_grid
 from dk_home_financing.fields import field_choices, is_fraction
 
 APP_PATH = Path(__file__).parents[1] / "streamlit_app.py"
@@ -78,7 +80,8 @@ def test_an_unaffordable_home_is_reported(at: AppTest) -> None:
 def test_the_summary_shows_the_key_figures(at: AppTest) -> None:
     results = calc_results(Config())
     assert results is not None
-    metrics = {metric.label: metric.value for metric in at.metric}
+    scenario_tab = at.tabs[0]
+    metrics = {metric.label: metric.value for metric in scenario_tab.metric}
     assert metrics["Net worth after 30 years"] == (
         f"{results.final_net_worth:,.0f} DKK"
     )
@@ -103,3 +106,50 @@ def test_a_shortfall_shows_a_warning(at: AppTest) -> None:
         "The monthly funds go negative from month 1 (year 1); later values"
         " are rough."
     ]
+
+
+def test_the_app_has_a_scenario_and_a_price_appreciation_tab(
+    at: AppTest,
+) -> None:
+    assert [tab.label for tab in at.tabs] == [
+        "Scenario",
+        "Price × appreciation",
+    ]
+
+
+def test_the_heatmap_tab_states_the_highest_net_worth(at: AppTest) -> None:
+    at.slider(key="price_range").set_value((6.0, 10.0))
+    at.slider(key="rate_range").set_value((2.0, 8.0))
+    at.slider(key="n_steps").set_value(3).run()
+    grid = price_appreciation_grid(
+        Config(), np.linspace(6e6, 10e6, 3), np.linspace(0.02, 0.08, 3)
+    )
+    best = grid.loc[grid["final_net_worth"].idxmax()]
+    price_tab = at.tabs[1]
+    metrics = {metric.label: metric.value for metric in price_tab.metric}
+    assert metrics == {
+        "Highest net worth": f"{best['final_net_worth']:,.0f} DKK",
+        "At home price": f"{best['home_price']:,.0f} DKK",
+        "At appreciation": f"{best['home_appreciation_rate']:.1%}/year",
+    }
+    assert len(price_tab.get("plotly_chart")) == 1
+
+
+def test_the_heatmap_tab_warns_when_nothing_is_possible(at: AppTest) -> None:
+    # With the 5M loan, every home up to 6M is above the 80 % limit.
+    at.slider(key="price_range").set_value((1.0, 6.0)).run()
+    price_tab = at.tabs[1]
+    assert [warning.value for warning in price_tab.warning] == [
+        "No combination in these ranges is possible."
+    ]
+    assert not price_tab.metric
+
+
+def test_an_unaffordable_scenario_still_shows_the_heatmap(
+    at: AppTest,
+) -> None:
+    at.number_input(key="home_price").set_value(13e6).run()
+    assert _errors(at) == [
+        "Not affordable: the cash does not cover the down payment and fees."
+    ]
+    assert len(at.tabs[1].get("plotly_chart")) == 1

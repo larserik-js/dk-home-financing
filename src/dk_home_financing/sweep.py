@@ -5,7 +5,7 @@ scenario. The result is a table with one row per scenario.
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable
 from enum import StrEnum
 from itertools import product
 
@@ -49,8 +49,8 @@ def final_outcome(cfg: Config) -> tuple[float, Status]:
 
 def price_appreciation_grid(
     base: Config,
-    home_prices: Sequence[float],
-    appreciation_rates: Sequence[float],
+    home_prices: Iterable[float],
+    appreciation_rates: Iterable[float],
 ) -> pd.DataFrame:
     """Final net worth per home price and appreciation rate.
 
@@ -118,8 +118,8 @@ def loan_to_value_curve(base: Config, n_ratios: int) -> pd.DataFrame:
 
 def best_ratio_grid(
     base: Config,
-    home_prices: Sequence[float],
-    appreciation_rates: Sequence[float],
+    home_prices: Iterable[float],
+    appreciation_rates: Iterable[float],
     n_ratios: int,
 ) -> pd.DataFrame:
     """The best loan-to-value ratio per home price and appreciation rate.
