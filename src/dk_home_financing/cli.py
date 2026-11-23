@@ -9,7 +9,14 @@ from pydantic_core import ErrorDetails
 
 from . import plotting, scenario
 from .config import Config as Cfg
-from .fields import FIELD_GROUPS, field_choices, field_type, is_fraction
+from .fields import (
+    FIELD_GROUPS,
+    error_message,
+    field_choices,
+    field_type,
+    format_percent,
+    is_fraction,
+)
 from .output import OutputManager
 
 
@@ -34,25 +41,10 @@ _OPTION_NAMES: dict[str, tuple[str, ...]] = {
 }
 
 
-# Pydantic's limit constraints, as worded in its error messages.
-_LIMIT_WORDS = {
-    "gt": "greater than",
-    "ge": "greater than or equal to",
-    "lt": "less than",
-    "le": "less than or equal to",
-}
-
-
-def _format_percent(fraction: float) -> str:
-    # :g drops float noise such as 7.000000000000001 from 0.07 * 100. No
-    # space before %, so argparse cannot wrap it onto a line of its own.
-    return f"{fraction * 100:g}%"
-
-
 def _format_default(field_name: str) -> str:
     value = Cfg.model_fields[field_name].default
     if is_fraction(field_name):
-        return _format_percent(value)
+        return format_percent(value)
     # Whole-number floats such as 1e7 print as 10000000, as typed.
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
@@ -65,19 +57,10 @@ def _option_label(field_name: str) -> str:
 
 
 def _format_error(error: ErrorDetails) -> str:
-    message = error["msg"].removeprefix("Value error, ")
+    message = error_message(error)
     if not error["loc"]:
-        # A model validator: the message names the fields.
         return message
-    name = str(error["loc"][0])
-    ctx = error.get("ctx", {})
-    if is_fraction(name):
-        # Pydantic states the limit as a fraction; show it in percent.
-        for key, words in _LIMIT_WORDS.items():
-            if key in ctx:
-                limit = _format_percent(ctx[key])
-                message = f"Input should be {words} {limit}"
-    return f"argument {_option_label(name)}: {message}"
+    return f"argument {_option_label(str(error['loc'][0]))}: {message}"
 
 
 def _add_field_option(group: argparse._ArgumentGroup, name: str) -> None:

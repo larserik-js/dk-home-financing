@@ -5,6 +5,8 @@ Shared by the CLI and the Streamlit app.
 
 from typing import Literal, get_args, get_origin
 
+from pydantic_core import ErrorDetails
+
 from . import config
 from .config import Config
 
@@ -56,3 +58,39 @@ def field_choices(field_name: str) -> tuple[object, ...] | None:
     if get_origin(annotation) is Literal:
         return get_args(annotation)
     return None
+
+
+# Pydantic's limit constraints, as worded in its error messages.
+_LIMIT_WORDS = {
+    "gt": "greater than",
+    "ge": "greater than or equal to",
+    "lt": "less than",
+    "le": "less than or equal to",
+}
+
+
+def format_percent(fraction: float) -> str:
+    """A fraction in percent, e.g. 0.07 -> 7%."""
+    # :g drops float noise such as 7.000000000000001 from 0.07 * 100. No
+    # space before %, so a line break cannot split it from the number.
+    return f"{fraction * 100:g}%"
+
+
+def error_message(error: ErrorDetails) -> str:
+    """A validation error's message, with rate limits in percent.
+
+    The interface adds which input it concerns: errors from a model
+    validator have no location, as their message names the fields.
+    """
+    message = error["msg"].removeprefix("Value error, ")
+    if not error["loc"]:
+        return message
+    name = str(error["loc"][0])
+    ctx = error.get("ctx", {})
+    if is_fraction(name):
+        # Pydantic states the limit as a fraction; show it in percent.
+        for key, words in _LIMIT_WORDS.items():
+            if key in ctx:
+                limit = format_percent(ctx[key])
+                message = f"Input should be {words} {limit}"
+    return message
