@@ -39,6 +39,8 @@ Dependencies are managed with `uv` (Python 3.12).
 - **Time series** (`sequences.py`): `MonthlySequence` / `YearlySequence` /
   `TotalValues` subclass `PointSequence` and implement `_calc_values`.
   `indexation` grows amounts yearly; `tax` holds rates and bracket taxes.
+- **Field metadata** (`fields.py`): UI-free display groups, percent
+  fields and input types of `Config`, shared by the CLI and the app.
 - **Presentation**: `plotting.plot` (matplotlib), `cli.py`, and the
   Streamlit app `streamlit_app.py` at the repo root (a script, so absolute
   imports); imports point one way: config <- parts <- scenario <-

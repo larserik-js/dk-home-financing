@@ -117,11 +117,6 @@ def test_short_flags_set_the_common_parameters(tmp_path: Path) -> None:
     assert output_dir == tmp_path
 
 
-def test_every_config_field_is_in_exactly_one_help_group() -> None:
-    grouped = [name for names in cli._OPTION_GROUPS.values() for name in names]
-    assert sorted(grouped) == sorted(Config.model_fields)
-
-
 def test_help_shows_the_options_under_group_headings(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

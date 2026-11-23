@@ -3,28 +3,14 @@
 import argparse
 import sys
 from pathlib import Path
-from typing import Literal, get_args, get_origin
 
 from pydantic import ValidationError
 from pydantic_core import ErrorDetails
 
-from . import config, plotting, scenario
+from . import plotting, scenario
 from .config import Config as Cfg
+from .fields import FIELD_GROUPS, field_choices, field_type, is_fraction
 from .output import OutputManager
-
-
-def _arg_type(annotation: object) -> type[int] | type[float]:
-    # Config fields are floats, ints, or Literals of ints (n_adults);
-    # Pydantic checks the parsed values.
-    if annotation is int or get_origin(annotation) is Literal:
-        return int
-    return float
-
-
-def _arg_choices(annotation: object) -> tuple[object, ...] | None:
-    if get_origin(annotation) is Literal:
-        return get_args(annotation)
-    return None
 
 
 # Option names per Config field: shorter than the field names, with a
@@ -48,32 +34,6 @@ _OPTION_NAMES: dict[str, tuple[str, ...]] = {
 }
 
 
-# Config fields per help section, in the order shown by --help. n_years
-# sits under Loan while the loan runs for the whole simulation.
-_OPTION_GROUPS: dict[str, tuple[str, ...]] = {
-    "Home": ("home_price", "home_appreciation_rate"),
-    "Household": (
-        "init_cash",
-        "init_net_monthly_income",
-        "init_monthly_living_expenses",
-        "n_adults",
-    ),
-    "Loan": (
-        "loan_amount",
-        "loan_interest_rate",
-        "interest_only_years",
-        "n_years",
-    ),
-    "Growth assumptions": (
-        "financial_return_rate",
-        "wage_growth_rate",
-        "inflation_rate",
-        "national_home_price_growth_rate",
-        "equity_tax_cutoff_growth_rate",
-    ),
-}
-
-
 # Pydantic's limit constraints, as worded in its error messages.
 _LIMIT_WORDS = {
     "gt": "greater than",
@@ -81,12 +41,6 @@ _LIMIT_WORDS = {
     "lt": "less than",
     "le": "less than or equal to",
 }
-
-
-def _is_fraction(field_name: str) -> bool:
-    """Whether the field is a rate, entered in percent at the CLI."""
-    extra = Cfg.model_fields[field_name].json_schema_extra
-    return extra == config.FRACTION
 
 
 def _format_percent(fraction: float) -> str:
@@ -97,7 +51,7 @@ def _format_percent(fraction: float) -> str:
 
 def _format_default(field_name: str) -> str:
     value = Cfg.model_fields[field_name].default
-    if _is_fraction(field_name):
+    if is_fraction(field_name):
         return _format_percent(value)
     # Whole-number floats such as 1e7 print as 10000000, as typed.
     if isinstance(value, float) and value.is_integer():
@@ -117,7 +71,7 @@ def _format_error(error: ErrorDetails) -> str:
         return message
     name = str(error["loc"][0])
     ctx = error.get("ctx", {})
-    if _is_fraction(name):
+    if is_fraction(name):
         # Pydantic states the limit as a fraction; show it in percent.
         for key, words in _LIMIT_WORDS.items():
             if key in ctx:
@@ -130,12 +84,12 @@ def _add_field_option(group: argparse._ArgumentGroup, name: str) -> None:
     field = Cfg.model_fields[name]
     help_text = f"{field.description or ''} (default: {_format_default(name)})"
     names = _OPTION_NAMES[name]
-    choices = _arg_choices(field.annotation)
+    choices = field_choices(name)
     metavar: str | None
     if choices:
         # Show the choices ({1,2}) instead of a name in the usage.
         metavar = None
-    elif _is_fraction(name):
+    elif is_fraction(name):
         metavar = "PCT"
     else:
         metavar = names[-1][2:].replace("-", "_").upper()
@@ -143,7 +97,7 @@ def _add_field_option(group: argparse._ArgumentGroup, name: str) -> None:
         *names,
         dest=name,
         metavar=metavar,
-        type=_arg_type(field.annotation),
+        type=field_type(name),
         choices=choices,
         # Leave out options not given, so Config supplies the defaults.
         default=argparse.SUPPRESS,
@@ -165,7 +119,7 @@ def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
         " (default: the current folder)",
     )
 
-    for title, field_names in _OPTION_GROUPS.items():
+    for title, field_names in FIELD_GROUPS.items():
         group = parser.add_argument_group(title)
         for name in field_names:
             _add_field_option(group, name)
@@ -173,7 +127,7 @@ def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
     args = vars(parser.parse_args(argv))
     output_dir = args.pop("output")
     fields = {
-        name: value / 100 if _is_fraction(name) else value
+        name: value / 100 if is_fraction(name) else value
         for name, value in args.items()
     }
     try:
