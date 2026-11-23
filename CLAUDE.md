@@ -13,8 +13,11 @@ Dependencies are managed with `uv` (Python 3.12).
 - Single test: `uv run pytest tests/test_tax.py::test_name`
 - Lint: `uv run ruff check .`
 - Format: `uv run ruff format .` (line length 79, double quotes)
-- Type check: `uv run mypy` (checks `src`, `scripts` and `tests`)
+- Type check: `uv run mypy` (checks `src`, `scripts`, `tests` and
+  `streamlit_app.py`)
 - Run the CLI: `uv run homefin --help` (`dk_home_financing.cli`).
+- Run the web app: `uv run streamlit run streamlit_app.py` (needs the
+  `app` extra; Streamlit reruns the script on every interaction).
 - Run a script: `uv run python scripts/final_portfolio_vals.py` — run from
   the repo root (scripts write to `outputs/` with relative paths).
 
@@ -36,8 +39,10 @@ Dependencies are managed with `uv` (Python 3.12).
 - **Time series** (`sequences.py`): `MonthlySequence` / `YearlySequence` /
   `TotalValues` subclass `PointSequence` and implement `_calc_values`.
   `indexation` grows amounts yearly; `tax` holds rates and bracket taxes.
-- **Presentation**: `plotting.plot` (matplotlib) and `cli.py`; imports
-  point one way: config <- parts <- scenario <- plotting/cli.
+- **Presentation**: `plotting.plot` (matplotlib), `cli.py`, and the
+  Streamlit app `streamlit_app.py` at the repo root (a script, so absolute
+  imports); imports point one way: config <- parts <- scenario <-
+  plotting/cli/app.
 - `scripts/real_estate_returns.py` is a self-contained Boliga scraper with a
   parquet cache in the user cache dir.
 

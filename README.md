@@ -55,6 +55,14 @@ usage: homefin [-h] [-o DIR] [-p PRICE] [-a APPRECIATION] [--cash CASH]
 homefin: error: argument -p/--price: Input should be greater than 0
 ```
 
+## Web app
+A Streamlit app shows the scenario in the browser. With the `app` extra
+installed (see Setup), start it from the project root folder; it opens at
+http://localhost:8501:
+```sh
+uv run streamlit run streamlit_app.py
+```
+
 ## Research scripts
 Run these from the project root folder, since they write their results
 to `outputs/`:
