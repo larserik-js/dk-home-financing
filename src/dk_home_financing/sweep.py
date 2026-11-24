@@ -87,19 +87,20 @@ def max_loan_to_value_ratio(cfg: Config) -> float:
     return min(MAX_LOAN_TO_VALUE_RATIO, cfg.loan_amount / cfg.home_price)
 
 
-def loan_to_value_curve(base: Config, n_ratios: int) -> pd.DataFrame:
+def loan_to_value_curve(base: Config, step: float = 0.01) -> pd.DataFrame:
     """Final net worth per loan-to-value ratio for the base scenario.
 
-    The ratios are evenly spaced from 0 to `max_loan_to_value_ratio`;
-    the loan is the ratio times the home price. Returns one row per
-    ratio, with the columns loan_to_value_ratio, loan_amount,
+    The ratios are the multiples of `step` from 0 up to
+    `max_loan_to_value_ratio`, plus that maximum itself (the household's
+    full loan); the loan is the ratio times the home price. Returns one
+    row per ratio, with the columns loan_to_value_ratio, loan_amount,
     final_net_worth and status.
     """
     base_fields = base.model_dump()
-    # unique: a zero maximum gives a single ratio, not n_ratios zeros.
-    ratios = np.unique(
-        np.linspace(0.0, max_loan_to_value_ratio(base), n_ratios)
-    )
+    max_ratio = max_loan_to_value_ratio(base)
+    ratios = np.arange(math.floor(max_ratio / step) + 1) * step
+    if not math.isclose(ratios[-1], max_ratio):
+        ratios = np.append(ratios, max_ratio)
     rows = []
     for ratio in ratios:
         loan = float(ratio) * base.home_price
@@ -120,7 +121,7 @@ def best_ratio_grid(
     base: Config,
     home_prices: Iterable[float],
     appreciation_rates: Iterable[float],
-    n_ratios: int,
+    step: float = 0.01,
 ) -> pd.DataFrame:
     """The best loan-to-value ratio per home price and appreciation rate.
 
@@ -137,7 +138,7 @@ def best_ratio_grid(
         cfg = Config.model_validate(
             base_fields | {"home_price": price, "home_appreciation_rate": rate}
         )
-        curve = loan_to_value_curve(cfg, n_ratios)
+        curve = loan_to_value_curve(cfg, step)
         ok = curve[curve["status"] == Status.OK]
         if not ok.empty:
             best = ok.loc[ok["final_net_worth"].idxmax()]
