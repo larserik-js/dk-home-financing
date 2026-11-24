@@ -203,6 +203,29 @@ def test_the_heatmap_has_one_cell_per_slider_step(at: AppTest) -> None:
     np.testing.assert_allclose(_array(heatmap["y"]), [2.0, 2.5, 3.0])
 
 
+def test_the_heatmap_marks_the_best_price_per_rate(at: AppTest) -> None:
+    at.slider(key="price_range").set_value((6.0, 10.0))
+    at.slider(key="rate_range").set_value((4.0, 6.0)).run()
+    grid = price_appreciation_grid(
+        Config(),
+        np.arange(60, 101) * 1e5,
+        np.arange(8, 13) * 0.005,
+    )
+    best = grid.loc[
+        grid.dropna()
+        .groupby("home_appreciation_rate")["final_net_worth"]
+        .idxmax()
+    ]
+    # Here, low rates favor cheap homes and high rates dear ones.
+    assert best["home_price"].nunique() > 1
+    chart = at.tabs[1].get("plotly_chart")[0]
+    markers = json.loads(chart.proto.spec)["data"][1]
+    np.testing.assert_allclose(_array(markers["x"]), best["home_price"] / 1e6)
+    np.testing.assert_allclose(
+        _array(markers["y"]), best["home_appreciation_rate"] * 100
+    )
+
+
 def _array(value: Any) -> np.ndarray:
     """A Plotly array, which the JSON spec may encode as base64 bytes."""
     if isinstance(value, dict):

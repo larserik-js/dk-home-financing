@@ -244,18 +244,26 @@ def _show_price_appreciation(cfg: Config) -> None:
         best_value = float(best["final_net_worth"])
         best_price = float(best["home_price"])
         best_rate = float(best["home_appreciation_rate"])
+        # The best home price for each appreciation rate (row).
+        possible = df.dropna(subset=["final_net_worth"])
+        row_best = df.loc[
+            possible.groupby("home_appreciation_rate")[
+                "final_net_worth"
+            ].idxmax()
+        ]
         fig.add_trace(
             go.Scatter(
-                x=[best_price / 1e6],
-                y=[best_rate * 100],
-                mode="markers",
+                x=row_best["home_price"] / 1e6,
+                y=row_best["home_appreciation_rate"] * 100,
+                mode="lines+markers",
+                line={"color": "black", "width": 1.5},
                 marker={
-                    "symbol": "star",
-                    "size": 14,
+                    "symbol": "circle",
+                    "size": 9,
                     "color": "white",
                     "line": {"color": "black", "width": 1.5},
                 },
-                name="Highest net worth",
+                name="Highest net worth per rate",
                 hoverinfo="skip",
             )
         )
