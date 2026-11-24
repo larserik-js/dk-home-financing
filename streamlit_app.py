@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from dk_home_financing import Config, calc_results, plot
 from dk_home_financing.sweep import (
     Status,
+    best_ratio_grid,
     loan_to_value_curve,
     price_appreciation_grid,
 )
@@ -330,8 +331,99 @@ def _show_loan_to_value(cfg: Config) -> None:
     st.plotly_chart(fig)
 
 
-scenario_tab, price_tab, ltv_tab = st.tabs(
-    ["Scenario", "Price × appreciation", "Loan-to-value"]
+# The best-ratio grid runs a loan-to-value curve per cell, so it is
+# coarser than the price heatmap (about 200 cells at the default ranges).
+_BEST_PRICE_STEP = 500_000.0  # DKK
+_BEST_RATE_STEP = 0.01
+_BEST_RATIO_STEP = 0.05
+
+
+@st.cache_data(show_spinner="Calculating the grid…")
+def _best_ratio_grid(
+    cfg_json: str,
+    price_range: tuple[float, float],
+    rate_range: tuple[float, float],
+) -> pd.DataFrame:
+    """The best-ratio grid, cached on the inputs (in slider units)."""
+    return best_ratio_grid(
+        Config.model_validate_json(cfg_json),
+        _steps((price_range[0] * 1e6, price_range[1] * 1e6), _BEST_PRICE_STEP),
+        _steps((rate_range[0] / 100, rate_range[1] / 100), _BEST_RATE_STEP),
+        step=_BEST_RATIO_STEP,
+    )
+
+
+def _show_best_ratio(cfg: Config) -> None:
+    """The best-ratio tab: the best loan-to-value ratio per cell."""
+    st.caption(
+        "The loan-to-value ratio with the highest final net worth for each"
+        " home price and appreciation rate, with the other inputs from the"
+        " sidebar. The ratios run in steps of 5 % up to the sidebar loan"
+        " amount, at most 80 % of the price; ratios whose monthly funds go"
+        " negative are skipped. The cell text is the net worth at the best"
+        " ratio. Blank cells: no ratio is possible without a shortfall."
+    )
+    price_range = st.slider(
+        "Home prices (M DKK)",
+        1.0,
+        30.0,
+        (5.0, 13.0),
+        step=_BEST_PRICE_STEP / 1e6,
+        key="best_price_range",
+    )
+    rate_range = st.slider(
+        "Appreciation rates (%/year)",
+        -5.0,
+        15.0,
+        (2.0, 8.0),
+        step=_BEST_RATE_STEP * 100,
+        key="best_rate_range",
+    )
+    df = _best_ratio_grid(cfg.model_dump_json(), price_range, rate_range)
+    if df["final_net_worth"].isna().all():
+        st.warning(
+            "No combination in these ranges has a ratio without a shortfall."
+        )
+
+    # Rows: appreciation rates (y); columns: home prices (x).
+    def pivot(column: str) -> np.ndarray:
+        return df.pivot(
+            index="home_appreciation_rate",
+            columns="home_price",
+            values=column,
+        ).to_numpy()
+
+    ratios = pivot("best_loan_to_value_ratio")
+    values = pivot("final_net_worth")
+    text = np.where(
+        np.isnan(values), "", np.char.mod("%.0fM", np.nan_to_num(values) / 1e6)
+    )
+    fig = go.Figure(
+        go.Heatmap(
+            x=np.unique(df["home_price"]) / 1e6,
+            y=np.unique(df["home_appreciation_rate"]) * 100,
+            z=ratios * 100,
+            text=text,
+            texttemplate="%{text}",
+            customdata=np.dstack([values, pivot("status")]),
+            colorscale="YlGnBu_r",
+            colorbar={"title": "Best ratio (%)"},
+            hovertemplate="Home price: %{x:.1f}M DKK<br>"
+            "Appreciation: %{y:.0f} %/year<br>"
+            "Best loan-to-value: %{z:.0f} %<br>"
+            "Net worth: %{customdata[0]:,.0f} DKK<br>"
+            "Status: %{customdata[1]}<extra></extra>",
+        )
+    )
+    fig.update_layout(
+        xaxis_title="Home price (M DKK)",
+        yaxis_title="Home appreciation (%/year)",
+    )
+    st.plotly_chart(fig)
+
+
+scenario_tab, price_tab, ltv_tab, best_tab = st.tabs(
+    ["Scenario", "Price × appreciation", "Loan-to-value", "Best loan-to-value"]
 )
 with scenario_tab:
     _show_scenario(cfg)
@@ -339,3 +431,5 @@ with price_tab:
     _show_price_appreciation(cfg)
 with ltv_tab:
     _show_loan_to_value(cfg)
+with best_tab:
+    _show_best_ratio(cfg)

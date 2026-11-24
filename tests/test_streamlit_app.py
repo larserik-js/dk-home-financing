@@ -11,6 +11,7 @@ from dk_home_financing.config import Config
 from dk_home_financing.scenario import calc_results
 from dk_home_financing.sweep import (
     Status,
+    best_ratio_grid,
     loan_to_value_curve,
     price_appreciation_grid,
 )
@@ -122,6 +123,7 @@ def test_the_app_has_a_scenario_a_heatmap_and_a_loan_to_value_tab(
         "Scenario",
         "Price × appreciation",
         "Loan-to-value",
+        "Best loan-to-value",
     ]
 
 
@@ -226,10 +228,60 @@ def test_the_heatmap_marks_the_best_price_per_rate(at: AppTest) -> None:
     )
 
 
+def test_the_best_ratio_tab_colors_by_the_best_ratio(at: AppTest) -> None:
+    at.slider(key="best_price_range").set_value((6.0, 8.0))
+    at.slider(key="best_rate_range").set_value((4.0, 6.0)).run()
+    # Steps of 0.5M DKK, 1 % and 5 % ratios.
+    grid = best_ratio_grid(
+        Config(),
+        np.arange(12, 17) * 5e5,
+        np.arange(4, 7) * 0.01,
+        step=0.05,
+    )
+    best_tab = at.tabs[3]
+    assert not best_tab.warning
+    chart = best_tab.get("plotly_chart")[0]
+    heatmap = json.loads(chart.proto.spec)["data"][0]
+    np.testing.assert_allclose(_array(heatmap["x"]), [6.0, 6.5, 7.0, 7.5, 8.0])
+    np.testing.assert_allclose(_array(heatmap["y"]), [4.0, 5.0, 6.0])
+    # Rows: rates; columns: prices.
+    ratios = grid.pivot(
+        index="home_appreciation_rate",
+        columns="home_price",
+        values="best_loan_to_value_ratio",
+    ).to_numpy()
+    np.testing.assert_allclose(_array(heatmap["z"]), ratios * 100)
+    values = grid.pivot(
+        index="home_appreciation_rate",
+        columns="home_price",
+        values="final_net_worth",
+    ).to_numpy()
+    expected_text = [
+        ["" if np.isnan(v) else f"{v / 1e6:.0f}M" for v in row]
+        for row in values
+    ]
+    assert heatmap["text"] == expected_text
+
+
+def test_the_best_ratio_tab_warns_when_nothing_is_possible(
+    at: AppTest,
+) -> None:
+    # The loan is at most 5M, so the cash cannot cover these homes.
+    at.slider(key="best_price_range").set_value((25.0, 30.0)).run()
+    assert [warning.value for warning in at.tabs[3].warning] == [
+        "No combination in these ranges has a ratio without a shortfall."
+    ]
+
+
 def _array(value: Any) -> np.ndarray:
     """A Plotly array, which the JSON spec may encode as base64 bytes."""
     if isinstance(value, dict):
-        return np.frombuffer(
+        array = np.frombuffer(
             base64.b64decode(value["bdata"]), dtype=value["dtype"]
         )
+        # 2D arrays carry their shape, e.g. "7, 17".
+        if "shape" in value:
+            shape = [int(n) for n in value["shape"].split(",")]
+            array = array.reshape(shape)
+        return array
     return np.asarray(value)
