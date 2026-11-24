@@ -198,7 +198,7 @@ def _show_price_appreciation(cfg: Config) -> None:
             y=values.index.to_numpy() * 100,
             z=values.to_numpy(),
             customdata=statuses.to_numpy(),
-            colorscale="YlGn",  # pale yellow: low, dark green: high
+            colorscale="YlGnBu_r",  # dark navy: low, pale yellow: high
             colorbar={"title": "DKK"},
             hovertemplate="Home price: %{x:.2f}M DKK<br>"
             "Appreciation: %{y:.1f} %/year<br>"
@@ -223,7 +223,12 @@ def _show_price_appreciation(cfg: Config) -> None:
                 x=[best_price / 1e6],
                 y=[best_rate * 100],
                 mode="markers",
-                marker={"symbol": "star", "size": 14, "color": "white"},
+                marker={
+                    "symbol": "star",
+                    "size": 14,
+                    "color": "white",
+                    "line": {"color": "black", "width": 1.5},
+                },
                 name="Highest net worth",
                 hoverinfo="skip",
             )
