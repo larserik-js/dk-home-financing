@@ -11,7 +11,11 @@ import streamlit as st
 from pydantic import ValidationError
 
 from dk_home_financing import Config, calc_results, plot
-from dk_home_financing.sweep import price_appreciation_grid
+from dk_home_financing.sweep import (
+    Status,
+    loan_to_value_curve,
+    price_appreciation_grid,
+)
 from dk_home_financing.fields import (
     FIELD_GROUPS,
     error_message,
@@ -194,7 +198,7 @@ def _show_price_appreciation(cfg: Config) -> None:
             y=values.index.to_numpy() * 100,
             z=values.to_numpy(),
             customdata=statuses.to_numpy(),
-            colorscale="Viridis",
+            colorscale="YlGn",  # pale yellow: low, dark green: high
             colorbar={"title": "DKK"},
             hovertemplate="Home price: %{x:.2f}M DKK<br>"
             "Appreciation: %{y:.1f} %/year<br>"
@@ -232,8 +236,67 @@ def _show_price_appreciation(cfg: Config) -> None:
     st.plotly_chart(fig)
 
 
-scenario_tab, price_tab = st.tabs(["Scenario", "Price × appreciation"])
+def _show_loan_to_value(cfg: Config) -> None:
+    """The loan-to-value tab: final net worth per loan-to-value ratio."""
+    st.caption(
+        "Final net worth for each loan-to-value ratio, with the other"
+        " inputs from the sidebar. The ratios run in steps of 1 % from 0"
+        " to the sidebar loan amount (the most the household can"
+        " borrow), at most 80 % of the price. Gaps: the cash does not"
+        " cover the down payment and fees."
+    )
+    df = loan_to_value_curve(cfg)
+
+    fig = go.Figure(
+        go.Scatter(
+            x=df["loan_to_value_ratio"] * 100,
+            y=df["final_net_worth"],
+            customdata=np.column_stack([df["loan_amount"], df["status"]]),
+            mode="lines+markers",
+            name="Net worth",
+            hovertemplate="Loan-to-value: %{x:.1f} %<br>"
+            "Loan: %{customdata[0]:,.0f} DKK<br>"
+            "Net worth: %{y:,.0f} DKK<br>"
+            "Status: %{customdata[1]}<extra></extra>",
+        )
+    )
+    fig.update_layout(
+        xaxis_title="Loan-to-value ratio (%)",
+        yaxis_title="Net worth (DKK)",
+    )
+
+    # Shortfall values are too rough to compare, as in best_ratio_grid.
+    ok = df[df["status"] == Status.OK]
+    if ok.empty:
+        st.warning("No loan-to-value ratio is possible without a shortfall.")
+    else:
+        best = ok.loc[ok["final_net_worth"].idxmax()]
+        best_value = float(best["final_net_worth"])
+        best_ratio = float(best["loan_to_value_ratio"])
+        fig.add_trace(
+            go.Scatter(
+                x=[best_ratio * 100],
+                y=[best_value],
+                mode="markers",
+                marker={"symbol": "star", "size": 14},
+                name="Highest net worth",
+                hoverinfo="skip",
+            )
+        )
+        columns = st.columns(3)
+        columns[0].metric("Highest net worth", _dkk(best_value))
+        columns[1].metric("At loan-to-value", f"{best_ratio:.1%}")
+        columns[2].metric("At loan amount", _dkk(float(best["loan_amount"])))
+
+    st.plotly_chart(fig)
+
+
+scenario_tab, price_tab, ltv_tab = st.tabs(
+    ["Scenario", "Price × appreciation", "Loan-to-value"]
+)
 with scenario_tab:
     _show_scenario(cfg)
 with price_tab:
     _show_price_appreciation(cfg)
+with ltv_tab:
+    _show_loan_to_value(cfg)

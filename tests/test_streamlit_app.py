@@ -6,7 +6,11 @@ from streamlit.testing.v1 import AppTest
 
 from dk_home_financing.config import Config
 from dk_home_financing.scenario import calc_results
-from dk_home_financing.sweep import price_appreciation_grid
+from dk_home_financing.sweep import (
+    Status,
+    loan_to_value_curve,
+    price_appreciation_grid,
+)
 from dk_home_financing.fields import field_choices, is_fraction
 
 APP_PATH = Path(__file__).parents[1] / "streamlit_app.py"
@@ -102,18 +106,19 @@ def test_the_summary_shows_the_key_figures(at: AppTest) -> None:
 def test_a_shortfall_shows_a_warning(at: AppTest) -> None:
     # Income too low to cover the payment: the shortfall starts in month 1.
     at.number_input(key="init_net_monthly_income").set_value(25_000).run()
-    assert [warning.value for warning in at.warning] == [
+    assert [warning.value for warning in at.tabs[0].warning] == [
         "The monthly funds go negative from month 1 (year 1); later values"
         " are rough."
     ]
 
 
-def test_the_app_has_a_scenario_and_a_price_appreciation_tab(
+def test_the_app_has_a_scenario_a_heatmap_and_a_loan_to_value_tab(
     at: AppTest,
 ) -> None:
     assert [tab.label for tab in at.tabs] == [
         "Scenario",
         "Price × appreciation",
+        "Loan-to-value",
     ]
 
 
@@ -153,3 +158,32 @@ def test_an_unaffordable_scenario_still_shows_the_heatmap(
         "Not affordable: the cash does not cover the down payment and fees."
     ]
     assert len(at.tabs[1].get("plotly_chart")) == 1
+
+
+def test_the_loan_to_value_tab_states_the_highest_net_worth(
+    at: AppTest,
+) -> None:
+    curve = loan_to_value_curve(Config())
+    ok = curve[curve["status"] == Status.OK]
+    best = ok.loc[ok["final_net_worth"].idxmax()]
+    ltv_tab = at.tabs[2]
+    metrics = {metric.label: metric.value for metric in ltv_tab.metric}
+    assert metrics == {
+        "Highest net worth": f"{best['final_net_worth']:,.0f} DKK",
+        "At loan-to-value": f"{best['loan_to_value_ratio']:.1%}",
+        "At loan amount": f"{best['loan_amount']:,.0f} DKK",
+    }
+    assert len(ltv_tab.get("plotly_chart")) == 1
+
+
+def test_the_loan_to_value_tab_warns_without_an_ok_ratio(
+    at: AppTest,
+) -> None:
+    # Income too low to cover any payment: every ratio has a shortfall.
+    at.number_input(key="init_net_monthly_income").set_value(0).run()
+    ltv_tab = at.tabs[2]
+    assert [warning.value for warning in ltv_tab.warning] == [
+        "No loan-to-value ratio is possible without a shortfall."
+    ]
+    assert not ltv_tab.metric
+    assert len(ltv_tab.get("plotly_chart")) == 1
