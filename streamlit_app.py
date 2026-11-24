@@ -6,6 +6,7 @@ the widget values below are always the current inputs.
 """
 
 import numpy as np
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 from pydantic import ValidationError
@@ -153,6 +154,33 @@ def _show_scenario(cfg: Config) -> None:
     st.pyplot(plot(results))
 
 
+# The heatmap has one cell per slider step, so its resolution follows the
+# values, not a cell count.
+_PRICE_STEP = 100_000.0  # DKK
+_RATE_STEP = 0.005
+
+
+def _steps(bounds: tuple[float, float], step: float) -> np.ndarray:
+    """The multiples of `step` from the first bound to the second."""
+    # Integer multiples, so that the values have no accumulated error.
+    first, last = (round(bound / step) for bound in bounds)
+    return np.arange(first, last + 1) * step
+
+
+@st.cache_data(show_spinner="Calculating the grid…")
+def _price_appreciation_grid(
+    cfg_json: str,
+    price_range: tuple[float, float],
+    rate_range: tuple[float, float],
+) -> pd.DataFrame:
+    """The heatmap's grid, cached on the inputs (in slider units)."""
+    return price_appreciation_grid(
+        Config.model_validate_json(cfg_json),
+        _steps((price_range[0] * 1e6, price_range[1] * 1e6), _PRICE_STEP),
+        _steps((rate_range[0] / 100, rate_range[1] / 100), _RATE_STEP),
+    )
+
+
 def _show_price_appreciation(cfg: Config) -> None:
     """The heatmap tab: final net worth per home price and appreciation."""
     st.caption(
@@ -166,7 +194,7 @@ def _show_price_appreciation(cfg: Config) -> None:
         1.0,
         30.0,
         (5.0, 13.0),
-        step=0.25,
+        step=_PRICE_STEP / 1e6,
         key="price_range",
     )
     rate_range = st.slider(
@@ -174,14 +202,12 @@ def _show_price_appreciation(cfg: Config) -> None:
         -5.0,
         15.0,
         (2.0, 8.0),
-        step=0.5,
+        step=_RATE_STEP * 100,
         key="rate_range",
     )
-    n_steps = st.slider("Steps per axis", 2, 25, 10, key="n_steps")
-
-    prices = np.linspace(*price_range, n_steps) * 1e6
-    rates = np.linspace(*rate_range, n_steps) / 100
-    df = price_appreciation_grid(cfg, prices, rates)
+    df = _price_appreciation_grid(
+        cfg.model_dump_json(), price_range, rate_range
+    )
 
     # Rows: appreciation rates (y); columns: home prices (x).
     values = df.pivot(

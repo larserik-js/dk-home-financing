@@ -1,4 +1,7 @@
+import base64
+import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -124,10 +127,12 @@ def test_the_app_has_a_scenario_a_heatmap_and_a_loan_to_value_tab(
 
 def test_the_heatmap_tab_states_the_highest_net_worth(at: AppTest) -> None:
     at.slider(key="price_range").set_value((6.0, 10.0))
-    at.slider(key="rate_range").set_value((2.0, 8.0))
-    at.slider(key="n_steps").set_value(3).run()
+    at.slider(key="rate_range").set_value((2.0, 8.0)).run()
+    # One cell per slider step: 100,000 DKK and 0.5 %.
     grid = price_appreciation_grid(
-        Config(), np.linspace(6e6, 10e6, 3), np.linspace(0.02, 0.08, 3)
+        Config(),
+        np.arange(60, 101) * 1e5,
+        np.arange(4, 17) * 0.005,
     )
     best = grid.loc[grid["final_net_worth"].idxmax()]
     price_tab = at.tabs[1]
@@ -187,3 +192,21 @@ def test_the_loan_to_value_tab_warns_without_an_ok_ratio(
     ]
     assert not ltv_tab.metric
     assert len(ltv_tab.get("plotly_chart")) == 1
+
+
+def test_the_heatmap_has_one_cell_per_slider_step(at: AppTest) -> None:
+    at.slider(key="price_range").set_value((6.0, 6.3))
+    at.slider(key="rate_range").set_value((2.0, 3.0)).run()
+    chart = at.tabs[1].get("plotly_chart")[0]
+    heatmap = json.loads(chart.proto.spec)["data"][0]
+    np.testing.assert_allclose(_array(heatmap["x"]), [6.0, 6.1, 6.2, 6.3])
+    np.testing.assert_allclose(_array(heatmap["y"]), [2.0, 2.5, 3.0])
+
+
+def _array(value: Any) -> np.ndarray:
+    """A Plotly array, which the JSON spec may encode as base64 bytes."""
+    if isinstance(value, dict):
+        return np.frombuffer(
+            base64.b64decode(value["bdata"]), dtype=value["dtype"]
+        )
+    return np.asarray(value)
