@@ -422,13 +422,13 @@ def _show_best_ratio(cfg: Config) -> None:
     st.plotly_chart(fig)
 
 
-scenario_tab, price_tab, ltv_tab, best_tab = st.tabs(
-    ["Scenario", "Price × appreciation", "Loan-to-value", "Best loan-to-value"]
+price_tab, scenario_tab, ltv_tab, best_tab = st.tabs(
+    ["Price × appreciation", "Scenario", "Loan-to-value", "Best loan-to-value"]
 )
-with scenario_tab:
-    _show_scenario(cfg)
 with price_tab:
     _show_price_appreciation(cfg)
+with scenario_tab:
+    _show_scenario(cfg)
 with ltv_tab:
     _show_loan_to_value(cfg)
 with best_tab:

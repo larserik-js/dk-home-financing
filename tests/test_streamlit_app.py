@@ -88,7 +88,7 @@ def test_an_unaffordable_home_is_reported(at: AppTest) -> None:
 def test_the_summary_shows_the_key_figures(at: AppTest) -> None:
     results = calc_results(Config())
     assert results is not None
-    scenario_tab = at.tabs[0]
+    scenario_tab = at.tabs[1]
     metrics = {metric.label: metric.value for metric in scenario_tab.metric}
     assert metrics["Net worth after 30 years"] == (
         f"{results.final_net_worth:,.0f} DKK"
@@ -110,7 +110,7 @@ def test_the_summary_shows_the_key_figures(at: AppTest) -> None:
 def test_a_shortfall_shows_a_warning(at: AppTest) -> None:
     # Income too low to cover the payment: the shortfall starts in month 1.
     at.number_input(key="init_net_monthly_income").set_value(25_000).run()
-    assert [warning.value for warning in at.tabs[0].warning] == [
+    assert [warning.value for warning in at.tabs[1].warning] == [
         "The monthly funds go negative from month 1 (year 1); later values"
         " are rough."
     ]
@@ -120,8 +120,8 @@ def test_the_app_has_a_scenario_a_heatmap_and_a_loan_to_value_tab(
     at: AppTest,
 ) -> None:
     assert [tab.label for tab in at.tabs] == [
-        "Scenario",
         "Price × appreciation",
+        "Scenario",
         "Loan-to-value",
         "Best loan-to-value",
     ]
@@ -137,7 +137,7 @@ def test_the_heatmap_tab_states_the_highest_net_worth(at: AppTest) -> None:
         np.arange(4, 17) * 0.005,
     )
     best = grid.loc[grid["final_net_worth"].idxmax()]
-    price_tab = at.tabs[1]
+    price_tab = at.tabs[0]
     metrics = {metric.label: metric.value for metric in price_tab.metric}
     assert metrics == {
         "Highest net worth": f"{best['final_net_worth']:,.0f} DKK",
@@ -150,7 +150,7 @@ def test_the_heatmap_tab_states_the_highest_net_worth(at: AppTest) -> None:
 def test_the_heatmap_tab_warns_when_nothing_is_possible(at: AppTest) -> None:
     # With the 5M loan, every home up to 6M is above the 80 % limit.
     at.slider(key="price_range").set_value((1.0, 6.0)).run()
-    price_tab = at.tabs[1]
+    price_tab = at.tabs[0]
     assert [warning.value for warning in price_tab.warning] == [
         "No combination in these ranges is possible."
     ]
@@ -164,7 +164,7 @@ def test_an_unaffordable_scenario_still_shows_the_heatmap(
     assert _errors(at) == [
         "Not affordable: the cash does not cover the down payment and fees."
     ]
-    assert len(at.tabs[1].get("plotly_chart")) == 1
+    assert len(at.tabs[0].get("plotly_chart")) == 1
 
 
 def test_the_loan_to_value_tab_states_the_highest_net_worth(
@@ -199,7 +199,7 @@ def test_the_loan_to_value_tab_warns_without_an_ok_ratio(
 def test_the_heatmap_has_one_cell_per_slider_step(at: AppTest) -> None:
     at.slider(key="price_range").set_value((6.0, 6.3))
     at.slider(key="rate_range").set_value((2.0, 3.0)).run()
-    chart = at.tabs[1].get("plotly_chart")[0]
+    chart = at.tabs[0].get("plotly_chart")[0]
     heatmap = json.loads(chart.proto.spec)["data"][0]
     np.testing.assert_allclose(_array(heatmap["x"]), [6.0, 6.1, 6.2, 6.3])
     np.testing.assert_allclose(_array(heatmap["y"]), [2.0, 2.5, 3.0])
@@ -220,7 +220,7 @@ def test_the_heatmap_marks_the_best_price_per_rate(at: AppTest) -> None:
     ]
     # Here, low rates favor cheap homes and high rates dear ones.
     assert best["home_price"].nunique() > 1
-    chart = at.tabs[1].get("plotly_chart")[0]
+    chart = at.tabs[0].get("plotly_chart")[0]
     markers = json.loads(chart.proto.spec)["data"][1]
     np.testing.assert_allclose(_array(markers["x"]), best["home_price"] / 1e6)
     np.testing.assert_allclose(
