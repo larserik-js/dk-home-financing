@@ -242,18 +242,18 @@ def test_the_best_ratio_tab_colors_by_the_best_ratio(at: AppTest) -> None:
     assert not best_tab.warning
     chart = best_tab.get("plotly_chart")[0]
     heatmap = json.loads(chart.proto.spec)["data"][0]
-    np.testing.assert_allclose(_array(heatmap["x"]), [6.0, 6.5, 7.0, 7.5, 8.0])
-    np.testing.assert_allclose(_array(heatmap["y"]), [4.0, 5.0, 6.0])
-    # Rows: rates; columns: prices.
+    np.testing.assert_allclose(_array(heatmap["x"]), [4.0, 5.0, 6.0])
+    np.testing.assert_allclose(_array(heatmap["y"]), [6.0, 6.5, 7.0, 7.5, 8.0])
+    # Rows: prices; columns: rates.
     ratios = grid.pivot(
-        index="home_appreciation_rate",
-        columns="home_price",
+        index="home_price",
+        columns="home_appreciation_rate",
         values="best_loan_to_value_ratio",
     ).to_numpy()
     np.testing.assert_allclose(_array(heatmap["z"]), ratios * 100)
     values = grid.pivot(
-        index="home_appreciation_rate",
-        columns="home_price",
+        index="home_price",
+        columns="home_appreciation_rate",
         values="final_net_worth",
     ).to_numpy()
     expected_text = [
