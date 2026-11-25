@@ -6,6 +6,9 @@ the widget values below are always the current inputs.
 """
 
 import math
+from collections.abc import Hashable
+from itertools import product
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -189,19 +192,43 @@ def _grid_rates(rate_range: tuple[float, float]) -> np.ndarray:
     return _steps((rate_range[0] / 100, rate_range[1] / 100), _GRID_RATE_STEP)
 
 
-@st.cache_data(show_spinner="Calculating the grid…")
+# Room for the finest grid over the full slider ranges (291 prices × 41
+# rates) for one set of sidebar inputs; each entry is one small row.
+_MAX_CACHED_CELLS = 20_000
+
+
+@st.cache_data(show_spinner=False, max_entries=_MAX_CACHED_CELLS)
+def _grid_cell(
+    cfg_json: str, price: float, rate: float
+) -> dict[Hashable, Any]:
+    """One heatmap cell, cached on its inputs.
+
+    Cached per cell, not per grid: a new range then calculates only the
+    cells it has not seen, and narrowing a range calculates none.
+    """
+    cell = best_ratio_grid(
+        Config.model_validate_json(cfg_json),
+        [price],
+        [rate],
+        step=_GRID_RATIO_STEP,
+    )
+    return cell.iloc[0].to_dict()
+
+
 def _price_appreciation_grid(
     cfg_json: str,
     price_range: tuple[float, float],
     rate_range: tuple[float, float],
 ) -> pd.DataFrame:
-    """The heatmap's grid, cached on the inputs (in slider units)."""
-    return best_ratio_grid(
-        Config.model_validate_json(cfg_json),
-        _grid_prices(price_range),
-        _grid_rates(rate_range),
-        step=_GRID_RATIO_STEP,
-    )
+    """The heatmap's grid (ranges in slider units), from cached cells."""
+    with st.spinner("Calculating the grid…"):
+        rows = [
+            _grid_cell(cfg_json, float(price), float(rate))
+            for price, rate in product(
+                _grid_prices(price_range), _grid_rates(rate_range)
+            )
+        ]
+    return pd.DataFrame(rows)
 
 
 def _show_price_appreciation(cfg: Config) -> None:

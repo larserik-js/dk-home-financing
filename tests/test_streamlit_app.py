@@ -6,8 +6,10 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
+from dk_home_financing import sweep
 from dk_home_financing.config import Config
 from dk_home_financing.scenario import calc_results
 from dk_home_financing.sweep import (
@@ -206,6 +208,33 @@ def test_the_heatmap_marks_the_best_price_per_rate(at: AppTest) -> None:
         _array(markers["x"]), best["home_appreciation_rate"] * 100
     )
     np.testing.assert_allclose(_array(markers["y"]), best["home_price"] / 1e6)
+
+
+@pytest.mark.parametrize(
+    ("rate_range", "new_cells"),
+    [
+        ((2.0, 4.0), 0),  # Narrower: every cell is cached.
+        ((2.0, 10.0), 17 * 2),  # Wider: 17 prices at the new 9 and 10 %.
+    ],
+)
+def test_the_heatmap_calculates_only_new_cells(
+    monkeypatch: pytest.MonkeyPatch,
+    rate_range: tuple[float, float],
+    new_cells: int,
+) -> None:
+    st.cache_data.clear()
+    at = AppTest.from_file(str(APP_PATH)).run()  # Rates 2-8 %.
+    calls = []
+
+    def counting_grid(*args: Any, **kwargs: Any) -> pd.DataFrame:
+        calls.append(args)
+        return best_ratio_grid(*args, **kwargs)
+
+    # The app imports the name on each run, so it gets the patched one.
+    monkeypatch.setattr(sweep, "best_ratio_grid", counting_grid)
+    at.slider(key="rate_range").set_value(rate_range).run()
+    assert len(calls) == new_cells
+    assert len(at.tabs[0].get("plotly_chart")) == 1
 
 
 def test_the_heatmap_tab_warns_when_the_ranges_hold_no_cell(
