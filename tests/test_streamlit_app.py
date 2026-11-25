@@ -263,6 +263,43 @@ def test_the_best_ratio_tab_colors_by_the_best_ratio(at: AppTest) -> None:
     assert heatmap["text"] == expected_text
 
 
+@pytest.mark.parametrize(
+    ("changed", "twin"),
+    [
+        ("price_range", "best_price_range"),
+        ("rate_range", "best_rate_range"),
+        ("best_price_range", "price_range"),
+        ("best_rate_range", "rate_range"),
+    ],
+)
+def test_the_heatmap_tabs_share_their_ranges(
+    at: AppTest, changed: str, twin: str
+) -> None:
+    at.slider(key=changed).set_value((6.0, 7.5)).run()
+    assert at.slider(key=twin).value == (6.0, 7.5)
+
+
+def test_the_best_ratio_cells_lie_inside_the_ranges(at: AppTest) -> None:
+    at.slider(key="price_range").set_value((6.2, 7.4))
+    at.slider(key="rate_range").set_value((3.5, 5.5)).run()
+    chart = at.tabs[3].get("plotly_chart")[0]
+    heatmap = json.loads(chart.proto.spec)["data"][0]
+    np.testing.assert_allclose(_array(heatmap["x"]), [4.0, 5.0])
+    np.testing.assert_allclose(_array(heatmap["y"]), [6.5, 7.0])
+
+
+def test_the_best_ratio_tab_warns_when_the_ranges_hold_no_cell(
+    at: AppTest,
+) -> None:
+    at.slider(key="price_range").set_value((6.1, 6.4)).run()
+    best_tab = at.tabs[3]
+    assert [warning.value for warning in best_tab.warning] == [
+        "The ranges hold no grid cell: this tab uses steps of 0.5M DKK"
+        " and 1%/year."
+    ]
+    assert not best_tab.get("plotly_chart")
+
+
 def test_the_best_ratio_tab_warns_when_nothing_is_possible(
     at: AppTest,
 ) -> None:

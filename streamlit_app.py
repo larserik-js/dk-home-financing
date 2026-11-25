@@ -5,6 +5,9 @@ Streamlit reruns this script from the top on every user interaction, so
 the widget values below are always the current inputs.
 """
 
+import math
+from typing import cast
+
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -162,10 +165,59 @@ _RATE_STEP = 0.005
 
 
 def _steps(bounds: tuple[float, float], step: float) -> np.ndarray:
-    """The multiples of `step` from the first bound to the second."""
-    # Integer multiples, so that the values have no accumulated error.
-    first, last = (round(bound / step) for bound in bounds)
+    """The multiples of `step` between the bounds, both included."""
+    # Integer multiples, so that the values have no accumulated error;
+    # the tolerance keeps bounds that are multiples despite float error.
+    first = math.ceil(bounds[0] / step - 1e-9)
+    last = math.floor(bounds[1] / step + 1e-9)
     return np.arange(first, last + 1) * step
+
+
+# The heatmap tabs share their ranges: each slider has a twin in the other
+# tab, and changing one copies its value to the twin.
+_RANGE_TWINS = {
+    "rate_range": "best_rate_range",
+    "price_range": "best_price_range",
+    "best_rate_range": "rate_range",
+    "best_price_range": "price_range",
+}
+_DEFAULT_RANGES = {"rate_range": (2.0, 8.0), "price_range": (5.0, 13.0)}
+
+
+def _copy_to_twin(key: str) -> None:
+    st.session_state[_RANGE_TWINS[key]] = st.session_state[key]
+
+
+def _range_sliders(
+    rate_key: str, price_key: str
+) -> tuple[tuple[float, float], tuple[float, float]]:
+    """The appreciation and price range sliders, in slider units."""
+    # Session state, not `value=`: the twin may have set the value.
+    for key, default in _DEFAULT_RANGES.items():
+        st.session_state.setdefault(key, default)
+        st.session_state.setdefault(_RANGE_TWINS[key], default)
+    rate_range = st.slider(
+        "Appreciation rates (%/year)",
+        -5.0,
+        15.0,
+        step=_RATE_STEP * 100,
+        key=rate_key,
+        on_change=_copy_to_twin,
+        args=(rate_key,),
+    )
+    price_range = st.slider(
+        "Home prices (M DKK)",
+        1.0,
+        30.0,
+        step=_PRICE_STEP / 1e6,
+        key=price_key,
+        on_change=_copy_to_twin,
+        args=(price_key,),
+    )
+    # Without `value=`, the stubs type a slider as one number; these
+    # sliders hold ranges, from the session state.
+    Range = tuple[float, float]
+    return cast(Range, rate_range), cast(Range, price_range)
 
 
 @st.cache_data(show_spinner="Calculating the grid…")
@@ -190,22 +242,7 @@ def _show_price_appreciation(cfg: Config) -> None:
         " Blank cells: the loan is above 80 % of the price, or the cash"
         " does not cover the down payment and fees."
     )
-    rate_range = st.slider(
-        "Appreciation rates (%/year)",
-        -5.0,
-        15.0,
-        (2.0, 8.0),
-        step=_RATE_STEP * 100,
-        key="rate_range",
-    )
-    price_range = st.slider(
-        "Home prices (M DKK)",
-        1.0,
-        30.0,
-        (5.0, 13.0),
-        step=_PRICE_STEP / 1e6,
-        key="price_range",
-    )
+    rate_range, price_range = _range_sliders("rate_range", "price_range")
     df = _price_appreciation_grid(
         cfg.model_dump_json(), price_range, rate_range
     )
@@ -361,24 +398,28 @@ def _show_best_ratio(cfg: Config) -> None:
         " sidebar. The ratios run in steps of 5 % up to the sidebar loan"
         " amount, at most 80 % of the price; ratios whose monthly funds go"
         " negative are skipped. The cell text is the net worth at the best"
-        " ratio. Blank cells: no ratio is possible without a shortfall."
+        " ratio. The cells are 0.5M DKK and 1 %/year apart, inside the"
+        " ranges shared with the price × appreciation tab. Blank cells: no"
+        " ratio is possible without a shortfall."
     )
-    rate_range = st.slider(
-        "Appreciation rates (%/year)",
-        -5.0,
-        15.0,
-        (2.0, 8.0),
-        step=_BEST_RATE_STEP * 100,
-        key="best_rate_range",
+    rate_range, price_range = _range_sliders(
+        "best_rate_range", "best_price_range"
     )
-    price_range = st.slider(
-        "Home prices (M DKK)",
-        1.0,
-        30.0,
-        (5.0, 13.0),
-        step=_BEST_PRICE_STEP / 1e6,
-        key="best_price_range",
-    )
+    # The cells are the coarse steps inside the ranges.
+    if not (
+        _steps(
+            (rate_range[0] / 100, rate_range[1] / 100), _BEST_RATE_STEP
+        ).size
+        and _steps(
+            (price_range[0] * 1e6, price_range[1] * 1e6), _BEST_PRICE_STEP
+        ).size
+    ):
+        st.warning(
+            "The ranges hold no grid cell: this tab uses steps of"
+            f" {_BEST_PRICE_STEP / 1e6:.1f}M DKK and"
+            f" {_BEST_RATE_STEP:.0%}/year."
+        )
+        return
     df = _best_ratio_grid(cfg.model_dump_json(), price_range, rate_range)
     if df["final_net_worth"].isna().all():
         st.warning(
