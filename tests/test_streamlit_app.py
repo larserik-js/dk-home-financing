@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -13,7 +14,6 @@ from dk_home_financing.sweep import (
     Status,
     best_ratio_grid,
     loan_to_value_curve,
-    price_appreciation_grid,
 )
 from dk_home_financing.fields import field_choices, is_fraction
 
@@ -116,26 +116,29 @@ def test_a_shortfall_shows_a_warning(at: AppTest) -> None:
     ]
 
 
-def test_the_app_has_a_scenario_a_heatmap_and_a_loan_to_value_tab(
+def test_the_app_has_a_heatmap_a_scenario_and_a_loan_to_value_tab(
     at: AppTest,
 ) -> None:
     assert [tab.label for tab in at.tabs] == [
         "Price × appreciation",
         "Scenario",
         "Loan-to-value",
-        "Best loan-to-value",
     ]
 
 
-def test_the_heatmap_tab_states_the_highest_net_worth(at: AppTest) -> None:
-    at.slider(key="price_range").set_value((6.0, 10.0))
-    at.slider(key="rate_range").set_value((2.0, 8.0)).run()
-    # One cell per slider step: 100,000 DKK and 0.5 %.
-    grid = price_appreciation_grid(
-        Config(),
-        np.arange(60, 101) * 1e5,
-        np.arange(4, 17) * 0.005,
+def _grid(
+    prices: np.ndarray, rates: np.ndarray, base: Config | None = None
+) -> pd.DataFrame:
+    """The heatmap's grid: steps of 0.5M DKK, 1 % and 5 % ratios."""
+    return best_ratio_grid(
+        base or Config(), prices * 5e5, rates * 0.01, step=0.05
     )
+
+
+def test_the_heatmap_tab_states_the_highest_net_worth(at: AppTest) -> None:
+    at.slider(key="price_range").set_value((6.0, 8.0))
+    at.slider(key="rate_range").set_value((4.0, 6.0)).run()
+    grid = _grid(np.arange(12, 17), np.arange(4, 7))
     best = grid.loc[grid["final_net_worth"].idxmax()]
     price_tab = at.tabs[0]
     metrics = {metric.label: metric.value for metric in price_tab.metric}
@@ -143,16 +146,86 @@ def test_the_heatmap_tab_states_the_highest_net_worth(at: AppTest) -> None:
         "Highest net worth": f"{best['final_net_worth']:,.0f} DKK",
         "At home price": f"{best['home_price']:,.0f} DKK",
         "At appreciation": f"{best['home_appreciation_rate']:.1%}/year",
+        "At loan-to-value": f"{best['best_loan_to_value_ratio']:.0%}",
     }
     assert len(price_tab.get("plotly_chart")) == 1
 
 
-def test_the_heatmap_tab_warns_when_nothing_is_possible(at: AppTest) -> None:
-    # With the 5M loan, every home up to 6M is above the 80 % limit.
-    at.slider(key="price_range").set_value((1.0, 6.0)).run()
+def test_the_heatmap_shows_the_net_worth_at_the_best_ratio(
+    at: AppTest,
+) -> None:
+    at.slider(key="price_range").set_value((6.0, 8.0))
+    at.slider(key="rate_range").set_value((4.0, 6.0)).run()
+    grid = _grid(np.arange(12, 17), np.arange(4, 7))
+    price_tab = at.tabs[0]
+    assert not price_tab.warning
+    chart = price_tab.get("plotly_chart")[0]
+    heatmap = json.loads(chart.proto.spec)["data"][0]
+    np.testing.assert_allclose(_array(heatmap["x"]), [4.0, 5.0, 6.0])
+    np.testing.assert_allclose(_array(heatmap["y"]), [6.0, 6.5, 7.0, 7.5, 8.0])
+
+    # Rows: prices; columns: rates.
+    def pivot(column: str) -> np.ndarray:
+        return grid.pivot(
+            index="home_price",
+            columns="home_appreciation_rate",
+            values=column,
+        ).to_numpy()
+
+    np.testing.assert_allclose(_array(heatmap["z"]), pivot("final_net_worth"))
+    expected_text = [
+        ["" if np.isnan(r) else f"{r * 100:.0f}%" for r in row]
+        for row in pivot("best_loan_to_value_ratio")
+    ]
+    assert heatmap["text"] == expected_text
+
+
+def test_the_heatmap_cells_lie_inside_the_ranges(at: AppTest) -> None:
+    at.slider(key="price_range").set_value((6.2, 7.4))
+    at.slider(key="rate_range").set_value((3.5, 5.5)).run()
+    chart = at.tabs[0].get("plotly_chart")[0]
+    heatmap = json.loads(chart.proto.spec)["data"][0]
+    np.testing.assert_allclose(_array(heatmap["x"]), [4.0, 5.0])
+    np.testing.assert_allclose(_array(heatmap["y"]), [6.5, 7.0])
+
+
+def test_the_heatmap_marks_the_best_price_per_rate(at: AppTest) -> None:
+    at.slider(key="price_range").set_value((6.0, 10.0))
+    at.slider(key="rate_range").set_value((2.0, 8.0)).run()
+    grid = _grid(np.arange(12, 21), np.arange(2, 9))
+    best = grid.loc[
+        grid.dropna()
+        .groupby("home_appreciation_rate")["final_net_worth"]
+        .idxmax()
+    ]
+    # Here, low rates favor cheap homes and high rates dear ones.
+    assert best["home_price"].nunique() > 1
+    chart = at.tabs[0].get("plotly_chart")[0]
+    markers = json.loads(chart.proto.spec)["data"][1]
+    np.testing.assert_allclose(
+        _array(markers["x"]), best["home_appreciation_rate"] * 100
+    )
+    np.testing.assert_allclose(_array(markers["y"]), best["home_price"] / 1e6)
+
+
+def test_the_heatmap_tab_warns_when_the_ranges_hold_no_cell(
+    at: AppTest,
+) -> None:
+    at.slider(key="price_range").set_value((6.1, 6.4)).run()
     price_tab = at.tabs[0]
     assert [warning.value for warning in price_tab.warning] == [
-        "No combination in these ranges is possible."
+        "The ranges hold no grid cell: the cells are 0.5M DKK and"
+        " 1%/year apart."
+    ]
+    assert not price_tab.get("plotly_chart")
+
+
+def test_the_heatmap_tab_warns_when_nothing_is_possible(at: AppTest) -> None:
+    # The loan is at most 5M, so the cash cannot cover these homes.
+    at.slider(key="price_range").set_value((25.0, 30.0)).run()
+    price_tab = at.tabs[0]
+    assert [warning.value for warning in price_tab.warning] == [
+        "No combination in these ranges has a ratio without a shortfall."
     ]
     assert not price_tab.metric
 
@@ -194,120 +267,6 @@ def test_the_loan_to_value_tab_warns_without_an_ok_ratio(
     ]
     assert not ltv_tab.metric
     assert len(ltv_tab.get("plotly_chart")) == 1
-
-
-def test_the_heatmap_has_one_cell_per_slider_step(at: AppTest) -> None:
-    at.slider(key="price_range").set_value((6.0, 6.3))
-    at.slider(key="rate_range").set_value((2.0, 3.0)).run()
-    chart = at.tabs[0].get("plotly_chart")[0]
-    heatmap = json.loads(chart.proto.spec)["data"][0]
-    np.testing.assert_allclose(_array(heatmap["x"]), [2.0, 2.5, 3.0])
-    np.testing.assert_allclose(_array(heatmap["y"]), [6.0, 6.1, 6.2, 6.3])
-
-
-def test_the_heatmap_marks_the_best_price_per_rate(at: AppTest) -> None:
-    at.slider(key="price_range").set_value((6.0, 10.0))
-    at.slider(key="rate_range").set_value((4.0, 6.0)).run()
-    grid = price_appreciation_grid(
-        Config(),
-        np.arange(60, 101) * 1e5,
-        np.arange(8, 13) * 0.005,
-    )
-    best = grid.loc[
-        grid.dropna()
-        .groupby("home_appreciation_rate")["final_net_worth"]
-        .idxmax()
-    ]
-    # Here, low rates favor cheap homes and high rates dear ones.
-    assert best["home_price"].nunique() > 1
-    chart = at.tabs[0].get("plotly_chart")[0]
-    markers = json.loads(chart.proto.spec)["data"][1]
-    np.testing.assert_allclose(
-        _array(markers["x"]), best["home_appreciation_rate"] * 100
-    )
-    np.testing.assert_allclose(_array(markers["y"]), best["home_price"] / 1e6)
-
-
-def test_the_best_ratio_tab_colors_by_the_best_ratio(at: AppTest) -> None:
-    at.slider(key="best_price_range").set_value((6.0, 8.0))
-    at.slider(key="best_rate_range").set_value((4.0, 6.0)).run()
-    # Steps of 0.5M DKK, 1 % and 5 % ratios.
-    grid = best_ratio_grid(
-        Config(),
-        np.arange(12, 17) * 5e5,
-        np.arange(4, 7) * 0.01,
-        step=0.05,
-    )
-    best_tab = at.tabs[3]
-    assert not best_tab.warning
-    chart = best_tab.get("plotly_chart")[0]
-    heatmap = json.loads(chart.proto.spec)["data"][0]
-    np.testing.assert_allclose(_array(heatmap["x"]), [4.0, 5.0, 6.0])
-    np.testing.assert_allclose(_array(heatmap["y"]), [6.0, 6.5, 7.0, 7.5, 8.0])
-    # Rows: prices; columns: rates.
-    ratios = grid.pivot(
-        index="home_price",
-        columns="home_appreciation_rate",
-        values="best_loan_to_value_ratio",
-    ).to_numpy()
-    np.testing.assert_allclose(_array(heatmap["z"]), ratios * 100)
-    values = grid.pivot(
-        index="home_price",
-        columns="home_appreciation_rate",
-        values="final_net_worth",
-    ).to_numpy()
-    expected_text = [
-        ["" if np.isnan(v) else f"{v / 1e6:.0f}M" for v in row]
-        for row in values
-    ]
-    assert heatmap["text"] == expected_text
-
-
-@pytest.mark.parametrize(
-    ("changed", "twin"),
-    [
-        ("price_range", "best_price_range"),
-        ("rate_range", "best_rate_range"),
-        ("best_price_range", "price_range"),
-        ("best_rate_range", "rate_range"),
-    ],
-)
-def test_the_heatmap_tabs_share_their_ranges(
-    at: AppTest, changed: str, twin: str
-) -> None:
-    at.slider(key=changed).set_value((6.0, 7.5)).run()
-    assert at.slider(key=twin).value == (6.0, 7.5)
-
-
-def test_the_best_ratio_cells_lie_inside_the_ranges(at: AppTest) -> None:
-    at.slider(key="price_range").set_value((6.2, 7.4))
-    at.slider(key="rate_range").set_value((3.5, 5.5)).run()
-    chart = at.tabs[3].get("plotly_chart")[0]
-    heatmap = json.loads(chart.proto.spec)["data"][0]
-    np.testing.assert_allclose(_array(heatmap["x"]), [4.0, 5.0])
-    np.testing.assert_allclose(_array(heatmap["y"]), [6.5, 7.0])
-
-
-def test_the_best_ratio_tab_warns_when_the_ranges_hold_no_cell(
-    at: AppTest,
-) -> None:
-    at.slider(key="price_range").set_value((6.1, 6.4)).run()
-    best_tab = at.tabs[3]
-    assert [warning.value for warning in best_tab.warning] == [
-        "The ranges hold no grid cell: this tab uses steps of 0.5M DKK"
-        " and 1%/year."
-    ]
-    assert not best_tab.get("plotly_chart")
-
-
-def test_the_best_ratio_tab_warns_when_nothing_is_possible(
-    at: AppTest,
-) -> None:
-    # The loan is at most 5M, so the cash cannot cover these homes.
-    at.slider(key="best_price_range").set_value((25.0, 30.0)).run()
-    assert [warning.value for warning in at.tabs[3].warning] == [
-        "No combination in these ranges has a ratio without a shortfall."
-    ]
 
 
 def _array(value: Any) -> np.ndarray:
