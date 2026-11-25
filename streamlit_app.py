@@ -190,14 +190,6 @@ def _show_price_appreciation(cfg: Config) -> None:
         " Blank cells: the loan is above 80 % of the price, or the cash"
         " does not cover the down payment and fees."
     )
-    price_range = st.slider(
-        "Home prices (M DKK)",
-        1.0,
-        30.0,
-        (5.0, 13.0),
-        step=_PRICE_STEP / 1e6,
-        key="price_range",
-    )
     rate_range = st.slider(
         "Appreciation rates (%/year)",
         -5.0,
@@ -206,36 +198,44 @@ def _show_price_appreciation(cfg: Config) -> None:
         step=_RATE_STEP * 100,
         key="rate_range",
     )
+    price_range = st.slider(
+        "Home prices (M DKK)",
+        1.0,
+        30.0,
+        (5.0, 13.0),
+        step=_PRICE_STEP / 1e6,
+        key="price_range",
+    )
     df = _price_appreciation_grid(
         cfg.model_dump_json(), price_range, rate_range
     )
 
-    # Rows: appreciation rates (y); columns: home prices (x).
+    # Rows: home prices (y); columns: appreciation rates (x).
     values = df.pivot(
-        index="home_appreciation_rate",
-        columns="home_price",
+        index="home_price",
+        columns="home_appreciation_rate",
         values="final_net_worth",
     )
     statuses = df.pivot(
-        index="home_appreciation_rate", columns="home_price", values="status"
+        index="home_price", columns="home_appreciation_rate", values="status"
     )
     fig = go.Figure(
         go.Heatmap(
-            x=values.columns.to_numpy() / 1e6,
-            y=values.index.to_numpy() * 100,
+            x=values.columns.to_numpy() * 100,
+            y=values.index.to_numpy() / 1e6,
             z=values.to_numpy(),
             customdata=statuses.to_numpy(),
             colorscale="YlGnBu_r",  # dark navy: low, pale yellow: high
             colorbar={"title": "DKK"},
-            hovertemplate="Home price: %{x:.2f}M DKK<br>"
-            "Appreciation: %{y:.1f} %/year<br>"
+            hovertemplate="Home price: %{y:.2f}M DKK<br>"
+            "Appreciation: %{x:.1f} %/year<br>"
             "Net worth: %{z:,.0f} DKK<br>"
             "Status: %{customdata}<extra></extra>",
         )
     )
     fig.update_layout(
-        xaxis_title="Home price (M DKK)",
-        yaxis_title="Home appreciation (%/year)",
+        xaxis_title="Home appreciation (%/year)",
+        yaxis_title="Home price (M DKK)",
     )
 
     if df["final_net_worth"].isna().all():
@@ -245,17 +245,17 @@ def _show_price_appreciation(cfg: Config) -> None:
         best_value = float(best["final_net_worth"])
         best_price = float(best["home_price"])
         best_rate = float(best["home_appreciation_rate"])
-        # The best home price for each appreciation rate (row).
+        # The best home price for each appreciation rate (column).
         possible = df.dropna(subset=["final_net_worth"])
-        row_best = df.loc[
+        col_best = df.loc[
             possible.groupby("home_appreciation_rate")[
                 "final_net_worth"
             ].idxmax()
         ]
         fig.add_trace(
             go.Scatter(
-                x=row_best["home_price"] / 1e6,
-                y=row_best["home_appreciation_rate"] * 100,
+                x=col_best["home_appreciation_rate"] * 100,
+                y=col_best["home_price"] / 1e6,
                 mode="lines+markers",
                 line={"color": "black", "width": 1.5},
                 marker={

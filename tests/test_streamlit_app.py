@@ -201,8 +201,8 @@ def test_the_heatmap_has_one_cell_per_slider_step(at: AppTest) -> None:
     at.slider(key="rate_range").set_value((2.0, 3.0)).run()
     chart = at.tabs[0].get("plotly_chart")[0]
     heatmap = json.loads(chart.proto.spec)["data"][0]
-    np.testing.assert_allclose(_array(heatmap["x"]), [6.0, 6.1, 6.2, 6.3])
-    np.testing.assert_allclose(_array(heatmap["y"]), [2.0, 2.5, 3.0])
+    np.testing.assert_allclose(_array(heatmap["x"]), [2.0, 2.5, 3.0])
+    np.testing.assert_allclose(_array(heatmap["y"]), [6.0, 6.1, 6.2, 6.3])
 
 
 def test_the_heatmap_marks_the_best_price_per_rate(at: AppTest) -> None:
@@ -222,10 +222,10 @@ def test_the_heatmap_marks_the_best_price_per_rate(at: AppTest) -> None:
     assert best["home_price"].nunique() > 1
     chart = at.tabs[0].get("plotly_chart")[0]
     markers = json.loads(chart.proto.spec)["data"][1]
-    np.testing.assert_allclose(_array(markers["x"]), best["home_price"] / 1e6)
     np.testing.assert_allclose(
-        _array(markers["y"]), best["home_appreciation_rate"] * 100
+        _array(markers["x"]), best["home_appreciation_rate"] * 100
     )
+    np.testing.assert_allclose(_array(markers["y"]), best["home_price"] / 1e6)
 
 
 def test_the_best_ratio_tab_colors_by_the_best_ratio(at: AppTest) -> None:
