@@ -113,7 +113,7 @@ except ValidationError as e:
 
 
 def _show_scenario(cfg: Config) -> None:
-    """The scenario tab: key figures and values over time."""
+    """A scenario's key figures and values over time."""
     results = calc_results(cfg)
     if results is None:
         st.error(
@@ -280,8 +280,6 @@ def _show_price_appreciation(cfg: Config) -> None:
 
     values = pivot("final_net_worth")
     ratios = pivot("best_loan_to_value_ratio")
-    prices = np.unique(df["home_price"])
-    loans = ratios * prices[:, np.newaxis]
     text = np.where(
         np.isnan(ratios),
         "",
@@ -290,24 +288,47 @@ def _show_price_appreciation(cfg: Config) -> None:
     fig = go.Figure(
         go.Heatmap(
             x=np.unique(df["home_appreciation_rate"]) * 100,
-            y=prices / 1e6,
+            y=np.unique(df["home_price"]) / 1e6,
             z=values,
             text=text,
             texttemplate="%{text}",
-            customdata=np.dstack([ratios * 100, loans, pivot("status")]),
             colorscale="YlGnBu_r",  # dark navy: low, pale yellow: high
             colorbar={"title": "DKK"},
+            # Hover and clicks go to the cell centers below.
+            hoverinfo="skip",
+        )
+    )
+    # Heatmaps cannot be selected in Streamlit, so an invisible point at
+    # each cell center takes the clicks, and the hover. With an unlimited
+    # hover distance the nearest center, so the cell under the cursor,
+    # is the one hovered and clicked.
+    fig.add_trace(
+        go.Scatter(
+            x=df["home_appreciation_rate"] * 100,
+            y=df["home_price"] / 1e6,
+            mode="markers",
+            marker={"opacity": 0},
+            customdata=np.column_stack(
+                [
+                    df["final_net_worth"],
+                    df["best_loan_to_value_ratio"] * 100,
+                    df["best_loan_to_value_ratio"] * df["home_price"],
+                    df["status"],
+                ]
+            ),
             hovertemplate="Home price: %{y:.1f}M DKK<br>"
             "Appreciation: %{x:.0f} %/year<br>"
-            "Net worth: %{z:,.0f} DKK<br>"
-            "Best loan-to-value: %{customdata[0]:.0f} %<br>"
-            "Loan: %{customdata[1]:,.0f} DKK<br>"
-            "Status: %{customdata[2]}<extra></extra>",
+            "Net worth: %{customdata[0]:,.0f} DKK<br>"
+            "Best loan-to-value: %{customdata[1]:.0f} %<br>"
+            "Loan: %{customdata[2]:,.0f} DKK<br>"
+            "Status: %{customdata[3]}<extra></extra>",
+            showlegend=False,
         )
     )
     fig.update_layout(
         xaxis_title="Home appreciation (%/year)",
         yaxis_title="Home price (M DKK)",
+        hoverdistance=-1,
     )
 
     if df["final_net_worth"].isna().all():
@@ -337,6 +358,8 @@ def _show_price_appreciation(cfg: Config) -> None:
                 },
                 name="Highest net worth per rate",
                 hoverinfo="skip",
+                # Not dimmed when a cell is selected.
+                unselected={"marker": {"opacity": 1}},
             )
         )
         columns = st.columns(4)
@@ -353,7 +376,54 @@ def _show_price_appreciation(cfg: Config) -> None:
             f"{float(best['best_loan_to_value_ratio']):.0%}",
         )
 
-    st.plotly_chart(fig)
+    event = st.plotly_chart(
+        fig, on_select="rerun", selection_mode="points", key="heatmap"
+    )
+    _show_cell_scenario(cfg, _clicked_cell(df, event["selection"]["points"]))
+
+
+def _clicked_cell(
+    df: pd.DataFrame, points: list[dict[str, Any]]
+) -> pd.Series | None:
+    """The grid row of the clicked heatmap cell, if it is in the grid.
+
+    A click from before the ranges changed may lie outside the grid.
+    """
+    if not points:
+        return None
+    x, y = points[0]["x"], points[0]["y"]
+    match = df[
+        np.isclose(df["home_appreciation_rate"] * 100, x)
+        & np.isclose(df["home_price"] / 1e6, y)
+    ]
+    return None if match.empty else match.iloc[0]
+
+
+def _show_cell_scenario(cfg: Config, cell: pd.Series | None) -> None:
+    """The scenario of a clicked cell, at its best loan-to-value ratio."""
+    if cell is None:
+        st.info("Click a cell to see its scenario.")
+        return
+    price = float(cell["home_price"])
+    rate = float(cell["home_appreciation_rate"])
+    ratio = float(cell["best_loan_to_value_ratio"])
+    st.subheader(f"Scenario: {_dkk(price)} at {rate:.1%}/year")
+    if math.isnan(ratio):
+        st.info("This cell has no loan-to-value ratio without a shortfall.")
+        return
+    st.caption(
+        f"At the best loan-to-value ratio, {ratio:.0%}, with the other"
+        " inputs from the sidebar."
+    )
+    cell_cfg = Config.model_validate(
+        cfg.model_dump()
+        | {
+            "home_price": price,
+            "home_appreciation_rate": rate,
+            "loan_amount": ratio * price,
+        }
+    )
+    _show_scenario(cell_cfg)
 
 
 def _show_loan_to_value(cfg: Config) -> None:
@@ -411,12 +481,8 @@ def _show_loan_to_value(cfg: Config) -> None:
     st.plotly_chart(fig)
 
 
-price_tab, scenario_tab, ltv_tab = st.tabs(
-    ["Price × appreciation", "Scenario", "Loan-to-value"]
-)
+price_tab, ltv_tab = st.tabs(["Price × appreciation", "Loan-to-value"])
 with price_tab:
     _show_price_appreciation(cfg)
-with scenario_tab:
-    _show_scenario(cfg)
 with ltv_tab:
     _show_loan_to_value(cfg)

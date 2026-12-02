@@ -35,8 +35,6 @@ def test_app_runs_without_errors_and_shows_the_plot(at: AppTest) -> None:
     assert not at.exception
     assert not at.error
     assert at.title[0].value == "Danish home financing"
-    # st.pyplot renders the figure as an image.
-    assert len(at.get("image")) == 1
 
 
 def test_every_config_field_has_a_widget_with_its_default(
@@ -79,19 +77,43 @@ def test_a_model_validator_error_is_reported_without_a_label(
     ]
 
 
-def test_an_unaffordable_home_is_reported(at: AppTest) -> None:
-    at.number_input(key="init_cash").set_value(0).run()
-    assert _errors(at) == [
-        "Not affordable: the cash does not cover the down payment and fees."
+def _click(at: AppTest, price: float, rate: float) -> None:
+    """Click the heatmap cell at a price (M DKK) and rate (%/year)."""
+    point = {"x": rate, "y": price, "point_index": [0, 0]}
+    at.session_state["heatmap"] = {
+        "selection": {
+            "points": [point],
+            "point_indices": [],
+            "box": [],
+            "lasso": [],
+        }
+    }
+    at.run()
+
+
+def test_the_heatmap_asks_for_a_click(at: AppTest) -> None:
+    assert [info.value for info in at.tabs[0].info] == [
+        "Click a cell to see its scenario."
     ]
     assert not at.get("image")
 
 
-def test_the_summary_shows_the_key_figures(at: AppTest) -> None:
-    results = calc_results(Config())
+def test_a_clicked_cell_shows_its_scenario(at: AppTest) -> None:
+    _click(at, 7.0, 5.0)
+    ratio = _grid(np.array([14]), np.array([5]))[
+        "best_loan_to_value_ratio"
+    ].iloc[0]
+    cfg = Config(
+        home_price=7e6, home_appreciation_rate=0.05, loan_amount=ratio * 7e6
+    )
+    results = calc_results(cfg)
     assert results is not None
-    scenario_tab = at.tabs[1]
-    metrics = {metric.label: metric.value for metric in scenario_tab.metric}
+    price_tab = at.tabs[0]
+    assert price_tab.subheader[0].value == (
+        "Scenario: 7,000,000 DKK at 5.0%/year"
+    )
+    # The heatmap's own metrics come first.
+    metrics = {metric.label: metric.value for metric in price_tab.metric[4:]}
     assert metrics["Net worth after 30 years"] == (
         f"{results.final_net_worth:,.0f} DKK"
     )
@@ -106,24 +128,31 @@ def test_the_summary_shows_the_key_figures(at: AppTest) -> None:
         "Down payment",
         "Loan fees",
     ]
-    assert not at.warning
+    assert not price_tab.info
+    # st.pyplot renders the figure as an image.
+    assert len(price_tab.get("image")) == 1
 
 
-def test_a_shortfall_shows_a_warning(at: AppTest) -> None:
-    # Income too low to cover the payment: the shortfall starts in month 1.
-    at.number_input(key="init_net_monthly_income").set_value(25_000).run()
-    assert [warning.value for warning in at.tabs[1].warning] == [
-        "The monthly funds go negative from month 1 (year 1); later values"
-        " are rough."
+def test_a_clicked_blank_cell_shows_no_scenario(at: AppTest) -> None:
+    # The loan is at most 5M, so the cash cannot cover a 13M home.
+    _click(at, 13.0, 5.0)
+    assert [info.value for info in at.tabs[0].info] == [
+        "This cell has no loan-to-value ratio without a shortfall."
+    ]
+    assert not at.get("image")
+
+
+def test_a_click_outside_the_ranges_is_ignored(at: AppTest) -> None:
+    _click(at, 7.0, 5.0)
+    at.slider(key="rate_range").set_value((2.0, 4.0)).run()
+    assert [info.value for info in at.tabs[0].info] == [
+        "Click a cell to see its scenario."
     ]
 
 
-def test_the_app_has_a_heatmap_a_scenario_and_a_loan_to_value_tab(
-    at: AppTest,
-) -> None:
+def test_the_app_has_a_heatmap_and_a_loan_to_value_tab(at: AppTest) -> None:
     assert [tab.label for tab in at.tabs] == [
         "Price × appreciation",
-        "Scenario",
         "Loan-to-value",
     ]
 
@@ -191,6 +220,19 @@ def test_the_heatmap_cells_lie_inside_the_ranges(at: AppTest) -> None:
     np.testing.assert_allclose(_array(heatmap["y"]), [6.5, 7.0])
 
 
+def test_every_heatmap_cell_has_a_clickable_center(at: AppTest) -> None:
+    at.slider(key="price_range").set_value((6.0, 7.0))
+    at.slider(key="rate_range").set_value((4.0, 5.0)).run()
+    chart = at.tabs[0].get("plotly_chart")[0]
+    centers = json.loads(chart.proto.spec)["data"][1]
+    assert centers["type"] == "scatter"
+    # One center per cell: rates (x) vary fastest, as in the grid.
+    np.testing.assert_allclose(_array(centers["x"]), [4.0, 5.0] * 3)
+    np.testing.assert_allclose(
+        _array(centers["y"]), np.repeat([6.0, 6.5, 7.0], 2)
+    )
+
+
 def test_the_heatmap_marks_the_best_price_per_rate(at: AppTest) -> None:
     at.slider(key="price_range").set_value((6.0, 10.0))
     at.slider(key="rate_range").set_value((2.0, 8.0)).run()
@@ -203,7 +245,7 @@ def test_the_heatmap_marks_the_best_price_per_rate(at: AppTest) -> None:
     # Here, low rates favor cheap homes and high rates dear ones.
     assert best["home_price"].nunique() > 1
     chart = at.tabs[0].get("plotly_chart")[0]
-    markers = json.loads(chart.proto.spec)["data"][1]
+    markers = json.loads(chart.proto.spec)["data"][2]
     np.testing.assert_allclose(
         _array(markers["x"]), best["home_appreciation_rate"] * 100
     )
@@ -259,23 +301,13 @@ def test_the_heatmap_tab_warns_when_nothing_is_possible(at: AppTest) -> None:
     assert not price_tab.metric
 
 
-def test_an_unaffordable_scenario_still_shows_the_heatmap(
-    at: AppTest,
-) -> None:
-    at.number_input(key="home_price").set_value(13e6).run()
-    assert _errors(at) == [
-        "Not affordable: the cash does not cover the down payment and fees."
-    ]
-    assert len(at.tabs[0].get("plotly_chart")) == 1
-
-
 def test_the_loan_to_value_tab_states_the_highest_net_worth(
     at: AppTest,
 ) -> None:
     curve = loan_to_value_curve(Config())
     ok = curve[curve["status"] == Status.OK]
     best = ok.loc[ok["final_net_worth"].idxmax()]
-    ltv_tab = at.tabs[2]
+    ltv_tab = at.tabs[1]
     metrics = {metric.label: metric.value for metric in ltv_tab.metric}
     assert metrics == {
         "Highest net worth": f"{best['final_net_worth']:,.0f} DKK",
@@ -290,7 +322,7 @@ def test_the_loan_to_value_tab_warns_without_an_ok_ratio(
 ) -> None:
     # Income too low to cover any payment: every ratio has a shortfall.
     at.number_input(key="init_net_monthly_income").set_value(0).run()
-    ltv_tab = at.tabs[2]
+    ltv_tab = at.tabs[1]
     assert [warning.value for warning in ltv_tab.warning] == [
         "No loan-to-value ratio is possible without a shortfall."
     ]
