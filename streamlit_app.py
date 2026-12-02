@@ -379,7 +379,7 @@ def _show_price_appreciation(cfg: Config) -> None:
     event = st.plotly_chart(
         fig, on_select="rerun", selection_mode="points", key="heatmap"
     )
-    _show_cell_scenario(cfg, _clicked_cell(df, event["selection"]["points"]))
+    _show_cell(cfg, _clicked_cell(df, event["selection"]["points"]))
 
 
 def _clicked_cell(
@@ -399,8 +399,9 @@ def _clicked_cell(
     return None if match.empty else match.iloc[0]
 
 
-def _show_cell_scenario(cfg: Config, cell: pd.Series | None) -> None:
-    """The scenario of a clicked cell, at its best loan-to-value ratio."""
+def _show_cell(cfg: Config, cell: pd.Series | None) -> None:
+    """A clicked cell: its scenario at the best loan-to-value ratio, and
+    its net worth per ratio."""
     if cell is None:
         st.info("Click a cell to see its scenario.")
         return
@@ -408,34 +409,37 @@ def _show_cell_scenario(cfg: Config, cell: pd.Series | None) -> None:
     rate = float(cell["home_appreciation_rate"])
     ratio = float(cell["best_loan_to_value_ratio"])
     st.subheader(f"Scenario: {_dkk(price)} at {rate:.1%}/year")
-    if math.isnan(ratio):
-        st.info("This cell has no loan-to-value ratio without a shortfall.")
-        return
-    st.caption(
-        f"At the best loan-to-value ratio, {ratio:.0%}, with the other"
-        " inputs from the sidebar."
-    )
+    # The sidebar loan amount stays: it caps the ratios.
     cell_cfg = Config.model_validate(
         cfg.model_dump()
-        | {
-            "home_price": price,
-            "home_appreciation_rate": rate,
-            "loan_amount": ratio * price,
-        }
+        | {"home_price": price, "home_appreciation_rate": rate}
     )
-    _show_scenario(cell_cfg)
+    if math.isnan(ratio):
+        st.info("This cell has no loan-to-value ratio without a shortfall.")
+    else:
+        st.caption(
+            f"At the best loan-to-value ratio, {ratio:.0%}, with the other"
+            " inputs from the sidebar."
+        )
+        _show_scenario(
+            Config.model_validate(
+                cell_cfg.model_dump() | {"loan_amount": ratio * price}
+            )
+        )
+    _show_loan_to_value(cell_cfg)
 
 
 def _show_loan_to_value(cfg: Config) -> None:
-    """The loan-to-value tab: final net worth per loan-to-value ratio."""
+    """Final net worth per loan-to-value ratio."""
     st.caption(
         "Final net worth for each loan-to-value ratio, with the other"
-        " inputs from the sidebar. The ratios run in steps of 1 % from 0"
-        " to the sidebar loan amount (the most the household can"
-        " borrow), at most 80 % of the price. Gaps: the cash does not"
-        " cover the down payment and fees."
+        f" inputs from the sidebar. The ratios run in steps of"
+        f" {_GRID_RATIO_STEP:.0%}, as in the heatmap, from 0 to the sidebar"
+        " loan amount (the most the household can borrow), at most 80 %"
+        " of the price. Gaps: the cash does not cover the down payment"
+        " and fees."
     )
-    df = loan_to_value_curve(cfg)
+    df = loan_to_value_curve(cfg, step=_GRID_RATIO_STEP)
 
     fig = go.Figure(
         go.Scatter(
@@ -481,8 +485,4 @@ def _show_loan_to_value(cfg: Config) -> None:
     st.plotly_chart(fig)
 
 
-price_tab, ltv_tab = st.tabs(["Price × appreciation", "Loan-to-value"])
-with price_tab:
-    _show_price_appreciation(cfg)
-with ltv_tab:
-    _show_loan_to_value(cfg)
+_show_price_appreciation(cfg)

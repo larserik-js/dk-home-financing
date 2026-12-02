@@ -92,7 +92,7 @@ def _click(at: AppTest, price: float, rate: float) -> None:
 
 
 def test_the_heatmap_asks_for_a_click(at: AppTest) -> None:
-    assert [info.value for info in at.tabs[0].info] == [
+    assert [info.value for info in at.info] == [
         "Click a cell to see its scenario."
     ]
     assert not at.get("image")
@@ -108,12 +108,9 @@ def test_a_clicked_cell_shows_its_scenario(at: AppTest) -> None:
     )
     results = calc_results(cfg)
     assert results is not None
-    price_tab = at.tabs[0]
-    assert price_tab.subheader[0].value == (
-        "Scenario: 7,000,000 DKK at 5.0%/year"
-    )
-    # The heatmap's own metrics come first.
-    metrics = {metric.label: metric.value for metric in price_tab.metric[4:]}
+    assert at.subheader[0].value == ("Scenario: 7,000,000 DKK at 5.0%/year")
+    # The heatmap's metrics come first, the loan-to-value curve's last.
+    metrics = {metric.label: metric.value for metric in at.metric[4:10]}
     assert metrics["Net worth after 30 years"] == (
         f"{results.final_net_worth:,.0f} DKK"
     )
@@ -128,33 +125,31 @@ def test_a_clicked_cell_shows_its_scenario(at: AppTest) -> None:
         "Down payment",
         "Loan fees",
     ]
-    assert not price_tab.info
+    assert not at.info
     # st.pyplot renders the figure as an image.
-    assert len(price_tab.get("image")) == 1
+    assert len(at.get("image")) == 1
 
 
-def test_a_clicked_blank_cell_shows_no_scenario(at: AppTest) -> None:
+def test_a_clicked_blank_cell_shows_only_its_curve(at: AppTest) -> None:
     # The loan is at most 5M, so the cash cannot cover a 13M home.
     _click(at, 13.0, 5.0)
-    assert [info.value for info in at.tabs[0].info] == [
+    assert [info.value for info in at.info] == [
         "This cell has no loan-to-value ratio without a shortfall."
     ]
     assert not at.get("image")
+    assert len(at.get("plotly_chart")) == 2
 
 
 def test_a_click_outside_the_ranges_is_ignored(at: AppTest) -> None:
     _click(at, 7.0, 5.0)
     at.slider(key="rate_range").set_value((2.0, 4.0)).run()
-    assert [info.value for info in at.tabs[0].info] == [
+    assert [info.value for info in at.info] == [
         "Click a cell to see its scenario."
     ]
 
 
-def test_the_app_has_a_heatmap_and_a_loan_to_value_tab(at: AppTest) -> None:
-    assert [tab.label for tab in at.tabs] == [
-        "Price × appreciation",
-        "Loan-to-value",
-    ]
+def test_the_app_has_no_tabs(at: AppTest) -> None:
+    assert not at.tabs
 
 
 def _grid(
@@ -166,20 +161,19 @@ def _grid(
     )
 
 
-def test_the_heatmap_tab_states_the_highest_net_worth(at: AppTest) -> None:
+def test_the_heatmap_states_the_highest_net_worth(at: AppTest) -> None:
     at.slider(key="price_range").set_value((6.0, 8.0))
     at.slider(key="rate_range").set_value((4.0, 6.0)).run()
     grid = _grid(np.arange(12, 17), np.arange(4, 7))
     best = grid.loc[grid["final_net_worth"].idxmax()]
-    price_tab = at.tabs[0]
-    metrics = {metric.label: metric.value for metric in price_tab.metric}
+    metrics = {metric.label: metric.value for metric in at.metric}
     assert metrics == {
         "Highest net worth": f"{best['final_net_worth']:,.0f} DKK",
         "At home price": f"{best['home_price']:,.0f} DKK",
         "At appreciation": f"{best['home_appreciation_rate']:.1%}/year",
         "At loan-to-value": f"{best['best_loan_to_value_ratio']:.0%}",
     }
-    assert len(price_tab.get("plotly_chart")) == 1
+    assert len(at.get("plotly_chart")) == 1
 
 
 def test_the_heatmap_shows_the_net_worth_at_the_best_ratio(
@@ -188,9 +182,8 @@ def test_the_heatmap_shows_the_net_worth_at_the_best_ratio(
     at.slider(key="price_range").set_value((6.0, 8.0))
     at.slider(key="rate_range").set_value((4.0, 6.0)).run()
     grid = _grid(np.arange(12, 17), np.arange(4, 7))
-    price_tab = at.tabs[0]
-    assert not price_tab.warning
-    chart = price_tab.get("plotly_chart")[0]
+    assert not at.warning
+    chart = at.get("plotly_chart")[0]
     heatmap = json.loads(chart.proto.spec)["data"][0]
     np.testing.assert_allclose(_array(heatmap["x"]), [4.0, 5.0, 6.0])
     np.testing.assert_allclose(_array(heatmap["y"]), [6.0, 6.5, 7.0, 7.5, 8.0])
@@ -214,7 +207,7 @@ def test_the_heatmap_shows_the_net_worth_at_the_best_ratio(
 def test_the_heatmap_cells_lie_inside_the_ranges(at: AppTest) -> None:
     at.slider(key="price_range").set_value((6.2, 7.4))
     at.slider(key="rate_range").set_value((3.5, 5.5)).run()
-    chart = at.tabs[0].get("plotly_chart")[0]
+    chart = at.get("plotly_chart")[0]
     heatmap = json.loads(chart.proto.spec)["data"][0]
     np.testing.assert_allclose(_array(heatmap["x"]), [4.0, 5.0])
     np.testing.assert_allclose(_array(heatmap["y"]), [6.5, 7.0])
@@ -223,7 +216,7 @@ def test_the_heatmap_cells_lie_inside_the_ranges(at: AppTest) -> None:
 def test_every_heatmap_cell_has_a_clickable_center(at: AppTest) -> None:
     at.slider(key="price_range").set_value((6.0, 7.0))
     at.slider(key="rate_range").set_value((4.0, 5.0)).run()
-    chart = at.tabs[0].get("plotly_chart")[0]
+    chart = at.get("plotly_chart")[0]
     centers = json.loads(chart.proto.spec)["data"][1]
     assert centers["type"] == "scatter"
     # One center per cell: rates (x) vary fastest, as in the grid.
@@ -244,7 +237,7 @@ def test_the_heatmap_marks_the_best_price_per_rate(at: AppTest) -> None:
     ]
     # Here, low rates favor cheap homes and high rates dear ones.
     assert best["home_price"].nunique() > 1
-    chart = at.tabs[0].get("plotly_chart")[0]
+    chart = at.get("plotly_chart")[0]
     markers = json.loads(chart.proto.spec)["data"][2]
     np.testing.assert_allclose(
         _array(markers["x"]), best["home_appreciation_rate"] * 100
@@ -276,58 +269,57 @@ def test_the_heatmap_calculates_only_new_cells(
     monkeypatch.setattr(sweep, "best_ratio_grid", counting_grid)
     at.slider(key="rate_range").set_value(rate_range).run()
     assert len(calls) == new_cells
-    assert len(at.tabs[0].get("plotly_chart")) == 1
+    assert len(at.get("plotly_chart")) == 1
 
 
-def test_the_heatmap_tab_warns_when_the_ranges_hold_no_cell(
+def test_the_heatmap_warns_when_the_ranges_hold_no_cell(
     at: AppTest,
 ) -> None:
     at.slider(key="price_range").set_value((6.1, 6.4)).run()
-    price_tab = at.tabs[0]
-    assert [warning.value for warning in price_tab.warning] == [
+    assert [warning.value for warning in at.warning] == [
         "The ranges hold no grid cell: the cells are 0.5M DKK and"
         " 1%/year apart."
     ]
-    assert not price_tab.get("plotly_chart")
+    assert not at.get("plotly_chart")
 
 
-def test_the_heatmap_tab_warns_when_nothing_is_possible(at: AppTest) -> None:
+def test_the_heatmap_warns_when_nothing_is_possible(at: AppTest) -> None:
     # The loan is at most 5M, so the cash cannot cover these homes.
     at.slider(key="price_range").set_value((25.0, 30.0)).run()
-    price_tab = at.tabs[0]
-    assert [warning.value for warning in price_tab.warning] == [
+    assert [warning.value for warning in at.warning] == [
         "No combination in these ranges has a ratio without a shortfall."
     ]
-    assert not price_tab.metric
+    assert not at.metric
 
 
-def test_the_loan_to_value_tab_states_the_highest_net_worth(
-    at: AppTest,
-) -> None:
-    curve = loan_to_value_curve(Config())
+def test_a_clicked_cell_shows_its_loan_to_value_curve(at: AppTest) -> None:
+    _click(at, 7.0, 5.0)
+    cfg = Config(home_price=7e6, home_appreciation_rate=0.05)
+    curve = loan_to_value_curve(cfg, step=0.05)
     ok = curve[curve["status"] == Status.OK]
     best = ok.loc[ok["final_net_worth"].idxmax()]
-    ltv_tab = at.tabs[1]
-    metrics = {metric.label: metric.value for metric in ltv_tab.metric}
+    # After the heatmap's 4 metrics and the scenario's 6.
+    metrics = {metric.label: metric.value for metric in at.metric[10:]}
     assert metrics == {
         "Highest net worth": f"{best['final_net_worth']:,.0f} DKK",
         "At loan-to-value": f"{best['loan_to_value_ratio']:.1%}",
         "At loan amount": f"{best['loan_amount']:,.0f} DKK",
     }
-    assert len(ltv_tab.get("plotly_chart")) == 1
+    assert len(at.get("plotly_chart")) == 2
 
 
-def test_the_loan_to_value_tab_warns_without_an_ok_ratio(
+def test_the_loan_to_value_curve_warns_without_an_ok_ratio(
     at: AppTest,
 ) -> None:
     # Income too low to cover any payment: every ratio has a shortfall.
     at.number_input(key="init_net_monthly_income").set_value(0).run()
-    ltv_tab = at.tabs[1]
-    assert [warning.value for warning in ltv_tab.warning] == [
-        "No loan-to-value ratio is possible without a shortfall."
+    _click(at, 7.0, 5.0)
+    assert [warning.value for warning in at.warning] == [
+        "No combination in these ranges has a ratio without a shortfall.",
+        "No loan-to-value ratio is possible without a shortfall.",
     ]
-    assert not ltv_tab.metric
-    assert len(ltv_tab.get("plotly_chart")) == 1
+    assert not at.metric
+    assert len(at.get("plotly_chart")) == 2
 
 
 def _array(value: Any) -> np.ndarray:
