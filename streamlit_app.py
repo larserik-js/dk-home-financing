@@ -430,19 +430,27 @@ def _show_price_appreciation(cfg: Config, cap_loan: bool) -> None:
     event = st.plotly_chart(
         fig, on_select="rerun", selection_mode="points", key="heatmap"
     )
-    _show_cell(cfg, cap_loan, _clicked_cell(df, event["selection"]["points"]))
+    # Streamlit clears a chart's selection when its figure changes, e.g.
+    # on a new input; the session state keeps the last click.
+    points = event["selection"]["points"]
+    if points:
+        st.session_state["clicked"] = (points[0]["x"], points[0]["y"])
+    _show_cell(
+        cfg, cap_loan, _clicked_cell(df, st.session_state.get("clicked"))
+    )
 
 
 def _clicked_cell(
-    df: pd.DataFrame, points: list[dict[str, Any]]
+    df: pd.DataFrame, clicked: tuple[float, float] | None
 ) -> pd.Series | None:
     """The grid row of the clicked heatmap cell, if it is in the grid.
 
-    A click from before the ranges changed may lie outside the grid.
+    `clicked` is the click's (rate in %/year, price in M DKK). A click from
+    before the ranges changed may lie outside the grid.
     """
-    if not points:
+    if clicked is None:
         return None
-    x, y = points[0]["x"], points[0]["y"]
+    x, y = clicked
     match = df[
         np.isclose(df["home_appreciation_rate"] * 100, x)
         & np.isclose(df["home_price"] / 1e6, y)

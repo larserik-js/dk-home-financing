@@ -164,6 +164,40 @@ def test_a_click_outside_the_ranges_is_ignored(at: AppTest) -> None:
     ]
 
 
+def _clear_selection(at: AppTest) -> None:
+    """What Streamlit does when the heatmap's figure changes."""
+    at.session_state["heatmap"] = {
+        "selection": {
+            "points": [],
+            "point_indices": [],
+            "box": [],
+            "lasso": [],
+        }
+    }
+
+
+def test_the_clicked_cell_stays_when_an_input_changes(at: AppTest) -> None:
+    _click(at, 7.0, 5.0)
+    _clear_selection(at)
+    at.number_input(key="init_cash").set_value(6e6).run()
+    assert at.subheader[0].value == "Scenario: 7,000,000 DKK at 5.0%/year"
+    assert len(at.get("plotly_chart")) == 2
+
+
+def test_the_clicked_cell_returns_with_its_range(at: AppTest) -> None:
+    _click(at, 7.0, 5.0)
+    _clear_selection(at)
+    at.slider(key="rate_range").set_value((2.0, 4.0)).run()
+    at.slider(key="rate_range").set_value((2.0, 8.0)).run()
+    assert at.subheader[0].value == "Scenario: 7,000,000 DKK at 5.0%/year"
+
+
+def test_a_new_click_replaces_the_kept_cell(at: AppTest) -> None:
+    _click(at, 7.0, 5.0)
+    _click(at, 8.0, 6.0)
+    assert at.subheader[0].value == "Scenario: 8,000,000 DKK at 6.0%/year"
+
+
 def test_the_app_has_no_tabs(at: AppTest) -> None:
     assert not at.tabs
 
@@ -406,10 +440,9 @@ def test_the_loan_to_value_curve_shades_the_unaffordable_ratios(
 def test_the_loan_to_value_curve_shades_the_ratios_above_the_cap(
     at: AppTest,
 ) -> None:
-    # The 5M max loan amount is 71.4 % of the price. The box goes first:
-    # a new heatmap clears its selection.
-    at.checkbox(key="cap_loan").check().run()
+    # The 5M max loan amount is 71.4 % of the price.
     _click(at, 7.0, 5.0)
+    at.checkbox(key="cap_loan").check().run()
     bands, labels = _bands(at)
     np.testing.assert_allclose(bands, [(0, 27.5), (5 / 7 * 100, 80)])
     assert labels == ["Cash too low", "Above max loan amount"]
