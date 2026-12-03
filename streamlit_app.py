@@ -38,7 +38,7 @@ _LABELS = {
     "init_net_monthly_income": "Net monthly income (DKK)",
     "init_monthly_living_expenses": "Monthly living expenses (DKK)",
     "n_adults": "Adults",
-    "loan_amount": "Loan amount (DKK)",
+    "loan_amount": "Max loan amount (DKK)",
     "loan_interest_rate": "Loan interest rate (%/year)",
     "interest_only_years": "Interest-only years",
     "n_years": "Years",
@@ -50,12 +50,20 @@ _LABELS = {
 }
 
 
+# Help texts that differ from the field descriptions.
+_HELP = {
+    "loan_amount": "The most the household can borrow. It caps the loans"
+    " only when the box below is ticked; the loans always stay within"
+    " 80 % of the price.",
+}
+
+
 def _field_input(name: str) -> object:
     """Show the field's sidebar widget and return its value for Config."""
     field = Config.model_fields[name]
     label = _LABELS[name]
     # The key names the widget, so tests can find it by field name.
-    key, help_text = name, field.description
+    key, help_text = name, _HELP.get(name, field.description)
     choices = field_choices(name)
     if choices is not None:
         return st.sidebar.radio(
@@ -107,6 +115,14 @@ for group, names in FIELD_GROUPS.items():
     st.sidebar.subheader(group)
     for name in shown:
         values[name] = _field_input(name)
+        if name == "loan_amount":
+            cap_loan = st.sidebar.checkbox(
+                "Cap the loans at the max loan amount",
+                value=False,
+                key="cap_loan",
+                help="Unticked, every home can have a loan of up to 80 % of"
+                " its price.",
+            )
 
 try:
     cfg = Config.model_validate(values)
@@ -205,33 +221,56 @@ def _grid_rates(rate_range: tuple[float, float]) -> np.ndarray:
 _MAX_CACHED_CELLS = 20_000
 
 
+def _cell_config(
+    cfg: Config, price: float, rate: float, cap_loan: bool
+) -> Config:
+    """A cell's scenario; its loan amount caps the loan-to-value ratios.
+
+    Uncapped, the loan amount is the realkredit limit of the price, so
+    the sidebar's max loan amount plays no part.
+    """
+    loan = cfg.loan_amount if cap_loan else MAX_LOAN_TO_VALUE_RATIO * price
+    return Config.model_validate(
+        cfg.model_dump()
+        | {
+            "home_price": price,
+            "home_appreciation_rate": rate,
+            "loan_amount": loan,
+        }
+    )
+
+
 @st.cache_data(show_spinner=False, max_entries=_MAX_CACHED_CELLS)
-def _grid_cell(
-    cfg_json: str, price: float, rate: float
-) -> dict[Hashable, Any]:
-    """One heatmap cell, cached on its inputs.
+def _grid_cell(cell_json: str) -> dict[Hashable, Any]:
+    """One heatmap cell, cached on its scenario.
 
     Cached per cell, not per grid: a new range then calculates only the
     cells it has not seen, and narrowing a range calculates none.
     """
+    cfg = Config.model_validate_json(cell_json)
     cell = best_ratio_grid(
-        Config.model_validate_json(cfg_json),
-        [price],
-        [rate],
+        cfg,
+        [cfg.home_price],
+        [cfg.home_appreciation_rate],
         step=_GRID_RATIO_STEP,
     )
     return cell.iloc[0].to_dict()
 
 
 def _price_appreciation_grid(
-    cfg_json: str,
+    cfg: Config,
+    cap_loan: bool,
     price_range: tuple[float, float],
     rate_range: tuple[float, float],
 ) -> pd.DataFrame:
     """The heatmap's grid (ranges in slider units), from cached cells."""
     with st.spinner("Calculating the grid…"):
         rows = [
-            _grid_cell(cfg_json, float(price), float(rate))
+            _grid_cell(
+                _cell_config(
+                    cfg, float(price), float(rate), cap_loan
+                ).model_dump_json()
+            )
             for price, rate in product(
                 _grid_prices(price_range), _grid_rates(rate_range)
             )
@@ -239,14 +278,20 @@ def _price_appreciation_grid(
     return pd.DataFrame(rows)
 
 
-def _show_price_appreciation(cfg: Config) -> None:
+def _ratio_limit(cap_loan: bool) -> str:
+    """How far the loan-to-value ratios go, for the captions."""
+    if cap_loan:
+        return "up to the max loan amount, at most 80 % of the price"
+    return "up to 80 % of the price"
+
+
+def _show_price_appreciation(cfg: Config, cap_loan: bool) -> None:
     """The heatmap tab: final net worth per home price and appreciation."""
     st.caption(
         "Final net worth for each home price and appreciation rate, at the"
         " loan-to-value ratio with the highest final net worth (the cell"
         " text), with the other inputs from the sidebar. The ratios run in"
-        f" steps of {_GRID_RATIO_STEP:.0%} up to the sidebar loan amount, at"
-        " most 80 % of the price; ratios whose monthly funds go negative"
+        f" steps of {_GRID_RATIO_STEP:.0%} {_ratio_limit(cap_loan)}; ratios whose monthly funds go negative"
         f" are skipped. The cells are {_GRID_PRICE_STEP / 1e6:.1f}M DKK and"
         f" {_GRID_RATE_STEP:.0%}/year apart, inside the ranges. Blank"
         " cells: no ratio is possible without a shortfall."
@@ -274,9 +319,7 @@ def _show_price_appreciation(cfg: Config) -> None:
             f" {_GRID_RATE_STEP:.0%}/year apart."
         )
         return
-    df = _price_appreciation_grid(
-        cfg.model_dump_json(), price_range, rate_range
-    )
+    df = _price_appreciation_grid(cfg, cap_loan, price_range, rate_range)
 
     # Rows: home prices (y); columns: appreciation rates (x).
     def pivot(column: str) -> np.ndarray:
@@ -387,7 +430,7 @@ def _show_price_appreciation(cfg: Config) -> None:
     event = st.plotly_chart(
         fig, on_select="rerun", selection_mode="points", key="heatmap"
     )
-    _show_cell(cfg, _clicked_cell(df, event["selection"]["points"]))
+    _show_cell(cfg, cap_loan, _clicked_cell(df, event["selection"]["points"]))
 
 
 def _clicked_cell(
@@ -407,7 +450,7 @@ def _clicked_cell(
     return None if match.empty else match.iloc[0]
 
 
-def _show_cell(cfg: Config, cell: pd.Series | None) -> None:
+def _show_cell(cfg: Config, cap_loan: bool, cell: pd.Series | None) -> None:
     """A clicked cell: its scenario at the best loan-to-value ratio, and
     its net worth per ratio."""
     if cell is None:
@@ -417,11 +460,7 @@ def _show_cell(cfg: Config, cell: pd.Series | None) -> None:
     rate = float(cell["home_appreciation_rate"])
     ratio = float(cell["best_loan_to_value_ratio"])
     st.subheader(f"Scenario: {_dkk(price)} at {rate:.1%}/year")
-    # The sidebar loan amount stays: it caps the ratios.
-    cell_cfg = Config.model_validate(
-        cfg.model_dump()
-        | {"home_price": price, "home_appreciation_rate": rate}
-    )
+    cell_cfg = _cell_config(cfg, price, rate, cap_loan)
     # The scenario's metrics span the page; its plot and the curve share
     # the row below.
     top = st.container()
@@ -443,7 +482,7 @@ def _show_cell(cfg: Config, cell: pd.Series | None) -> None:
                 left,
             )
     with right:
-        _show_loan_to_value(cell_cfg)
+        _show_loan_to_value(cell_cfg, cap_loan)
 
 
 # The loan-to-value curve's colors: the line and its OK points, its
@@ -479,17 +518,16 @@ def _status_bands(
     return bands
 
 
-def _show_loan_to_value(cfg: Config) -> None:
+def _show_loan_to_value(cfg: Config, cap_loan: bool) -> None:
     """Final net worth per loan-to-value ratio."""
+    above_loan = " Purple band: above the max loan amount." if cap_loan else ""
     st.caption(
         "Final net worth for each loan-to-value ratio, with the other"
         f" inputs from the sidebar. The ratios run in steps of"
-        f" {_GRID_RATIO_STEP:.0%}, as in the heatmap, from 0 to the sidebar"
-        " loan amount (the most the household can borrow), at most 80 %"
-        " of the price. Hollow orange circles: the monthly funds go"
-        " negative, so the value is rough. Grey band: the cash does not"
-        " cover the down payment and fees. Purple band: above the sidebar"
-        " loan amount."
+        f" {_GRID_RATIO_STEP:.0%}, as in the heatmap, from 0"
+        f" {_ratio_limit(cap_loan)}. Hollow orange circles: the monthly"
+        " funds go negative, so the value is rough. Grey band: the cash"
+        " does not cover the down payment and fees." + above_loan
     )
     df = loan_to_value_curve(cfg, step=_GRID_RATIO_STEP)
     x = df["loan_to_value_ratio"].to_numpy() * 100
@@ -569,7 +607,7 @@ def _show_loan_to_value(cfg: Config) -> None:
             fillcolor=_ABOVE_LOAN_COLOR,
             opacity=0.2,
             line_width=0,
-            annotation_text="Above loan amount",
+            annotation_text="Above max loan amount",
             annotation_position="top right",
         )
 
@@ -593,4 +631,4 @@ def _show_loan_to_value(cfg: Config) -> None:
     st.plotly_chart(fig)
 
 
-_show_price_appreciation(cfg)
+_show_price_appreciation(cfg, cap_loan)

@@ -13,6 +13,7 @@ from dk_home_financing import sweep
 from dk_home_financing.config import Config
 from dk_home_financing.scenario import calc_results
 from dk_home_financing.sweep import (
+    MAX_LOAN_TO_VALUE_RATIO,
     Status,
     best_ratio_grid,
     loan_to_value_curve,
@@ -167,11 +168,53 @@ def test_the_app_has_no_tabs(at: AppTest) -> None:
 
 
 def _grid(
-    prices: np.ndarray, rates: np.ndarray, base: Config | None = None
+    prices: np.ndarray,
+    rates: np.ndarray,
+    base: Config | None = None,
+    cap_loan: bool = False,
 ) -> pd.DataFrame:
     """The heatmap's grid: steps of 0.5M DKK, 1 % and 5 % ratios."""
-    return best_ratio_grid(
-        base or Config(), prices * 5e5, rates * 0.01, step=0.05
+    base = base or Config()
+    if not cap_loan:
+        # A loan at the realkredit limit of the highest price lets every
+        # cell's ratios reach that limit.
+        loan = MAX_LOAN_TO_VALUE_RATIO * prices.max() * 5e5
+        base = Config.model_validate(base.model_dump() | {"loan_amount": loan})
+    return best_ratio_grid(base, prices * 5e5, rates * 0.01, step=0.05)
+
+
+def _uncapped(**fields: Any) -> Config:
+    """A cell's scenario with the loan box unticked."""
+    loan = MAX_LOAN_TO_VALUE_RATIO * fields["home_price"]
+    return Config(**fields, loan_amount=loan)
+
+
+def test_the_loan_cap_is_off_by_default(at: AppTest) -> None:
+    assert at.checkbox(key="cap_loan").value is False
+    assert at.number_input(key="loan_amount").label == "Max loan amount (DKK)"
+
+
+def test_the_max_loan_amount_caps_the_heatmap_when_ticked(
+    at: AppTest,
+) -> None:
+    at.slider(key="price_range").set_value((6.0, 8.0))
+    at.slider(key="rate_range").set_value((4.0, 6.0))
+    at.checkbox(key="cap_loan").check()
+    # 3M is 37.5-50 % of these prices, so the cap binds everywhere.
+    at.number_input(key="loan_amount").set_value(3e6).run()
+    grid = _grid(
+        np.arange(12, 17),
+        np.arange(4, 7),
+        base=Config(loan_amount=3e6),
+        cap_loan=True,
+    )
+    best = grid.loc[grid["final_net_worth"].idxmax()]
+    metrics = {metric.label: metric.value for metric in at.metric}
+    assert (
+        metrics["Highest net worth"] == f"{best['final_net_worth']:,.0f} DKK"
+    )
+    assert metrics["At loan-to-value"] == (
+        f"{best['best_loan_to_value_ratio']:.0%}"
     )
 
 
@@ -316,7 +359,7 @@ def _curve(at: AppTest) -> dict[str, Any]:
 
 def test_a_clicked_cell_shows_its_loan_to_value_curve(at: AppTest) -> None:
     _click(at, 7.0, 5.0)
-    cfg = Config(home_price=7e6, home_appreciation_rate=0.05)
+    cfg = _uncapped(home_price=7e6, home_appreciation_rate=0.05)
     curve = loan_to_value_curve(cfg, step=0.05)
     ok = curve[curve["status"] == Status.OK]
     best = ok.loc[ok["final_net_worth"].idxmax()]
@@ -342,26 +385,40 @@ def test_the_loan_to_value_axis_is_fixed(at: AppTest) -> None:
     assert _curve(at)["layout"]["xaxis"]["range"] == [0, 80]
 
 
-def test_the_loan_to_value_curve_shades_the_impossible_ratios(
-    at: AppTest,
-) -> None:
-    # Up to 25 % the cash does not cover the down payment and fees; the
-    # 5M loan is 71.4 % of the price.
-    _click(at, 7.0, 5.0)
+def _bands(at: AppTest) -> tuple[list[tuple[float, float]], list[str]]:
+    """The curve's bands and their labels."""
     layout = _curve(at)["layout"]
     bands = [(shape["x0"], shape["x1"]) for shape in layout["shapes"]]
+    return bands, [a["text"] for a in layout["annotations"]]
+
+
+def test_the_loan_to_value_curve_shades_the_unaffordable_ratios(
+    at: AppTest,
+) -> None:
+    # Up to 25 % the cash does not cover the down payment and fees.
+    _click(at, 7.0, 5.0)
+    bands, labels = _bands(at)
+    np.testing.assert_allclose(bands, [(0, 27.5)])
+    assert labels == ["Cash too low"]
+
+
+def test_the_loan_to_value_curve_shades_the_ratios_above_the_cap(
+    at: AppTest,
+) -> None:
+    # The 5M max loan amount is 71.4 % of the price. The box goes first:
+    # a new heatmap clears its selection.
+    at.checkbox(key="cap_loan").check().run()
+    _click(at, 7.0, 5.0)
+    bands, labels = _bands(at)
     np.testing.assert_allclose(bands, [(0, 27.5), (5 / 7 * 100, 80)])
-    assert [a["text"] for a in layout["annotations"]] == [
-        "Cash too low",
-        "Above loan amount",
-    ]
+    assert labels == ["Cash too low", "Above max loan amount"]
 
 
 def test_the_loan_to_value_curve_marks_shortfalls(at: AppTest) -> None:
     # Income too low to cover any payment: every ratio has a shortfall.
     at.number_input(key="init_net_monthly_income").set_value(0).run()
     _click(at, 7.0, 5.0)
-    cfg = Config(
+    cfg = _uncapped(
         home_price=7e6, home_appreciation_rate=0.05, init_net_monthly_income=0
     )
     curve = loan_to_value_curve(cfg, step=0.05)
