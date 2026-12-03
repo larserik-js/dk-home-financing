@@ -146,7 +146,8 @@ def test_a_clicked_cell_shows_its_scenario(at: AppTest) -> None:
 
 
 def test_a_clicked_blank_cell_shows_only_its_curve(at: AppTest) -> None:
-    # The loan is at most 5M, so the cash cannot cover a 13M home.
+    # At 13M, the cash covers only ratios of 65 % and up, and these all
+    # have shortfalls.
     _click(at, 13.0, 5.0)
     assert [info.value for info in at.info] == [
         "This cell has no loan-to-value ratio without a shortfall."
