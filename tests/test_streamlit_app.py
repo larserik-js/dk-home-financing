@@ -292,6 +292,14 @@ def test_the_heatmap_warns_when_nothing_is_possible(at: AppTest) -> None:
     assert not at.metric
 
 
+def _curve(at: AppTest) -> dict[str, Any]:
+    """The loan-to-value curve's Plotly spec (the second chart)."""
+    charts = at.get("plotly_chart")
+    assert len(charts) == 2
+    spec: dict[str, Any] = json.loads(charts[1].proto.spec)
+    return spec
+
+
 def test_a_clicked_cell_shows_its_loan_to_value_curve(at: AppTest) -> None:
     _click(at, 7.0, 5.0)
     cfg = Config(home_price=7e6, home_appreciation_rate=0.05)
@@ -300,16 +308,57 @@ def test_a_clicked_cell_shows_its_loan_to_value_curve(at: AppTest) -> None:
     best = ok.loc[ok["final_net_worth"].idxmax()]
     # The heatmap's 4 metrics and the scenario's 6; the curve has none.
     assert len(at.metric) == 10
-    charts = at.get("plotly_chart")
-    assert len(charts) == 2
-    line, star = json.loads(charts[1].proto.spec)["data"]
+    spec = _curve(at)
+    line, ok_points, shortfall, star = spec["data"]
     np.testing.assert_allclose(
         _array(line["x"]), curve["loan_to_value_ratio"] * 100
     )
     np.testing.assert_allclose(
+        _array(ok_points["x"]), ok["loan_to_value_ratio"] * 100
+    )
+    assert _array(shortfall["x"]).size == 0
+    np.testing.assert_allclose(
         _array(star["x"]), [best["loan_to_value_ratio"] * 100]
     )
     np.testing.assert_allclose(_array(star["y"]), [best["final_net_worth"]])
+
+
+def test_the_loan_to_value_axis_is_fixed(at: AppTest) -> None:
+    _click(at, 7.0, 5.0)
+    assert _curve(at)["layout"]["xaxis"]["range"] == [0, 80]
+
+
+def test_the_loan_to_value_curve_shades_the_impossible_ratios(
+    at: AppTest,
+) -> None:
+    # Up to 25 % the cash does not cover the down payment and fees; the
+    # 5M loan is 71.4 % of the price.
+    _click(at, 7.0, 5.0)
+    layout = _curve(at)["layout"]
+    bands = [(shape["x0"], shape["x1"]) for shape in layout["shapes"]]
+    np.testing.assert_allclose(bands, [(0, 27.5), (5 / 7 * 100, 80)])
+    assert [a["text"] for a in layout["annotations"]] == [
+        "Cash too low",
+        "Above loan amount",
+    ]
+
+
+def test_the_loan_to_value_curve_marks_shortfalls(at: AppTest) -> None:
+    # Income too low to cover any payment: every ratio has a shortfall.
+    at.number_input(key="init_net_monthly_income").set_value(0).run()
+    _click(at, 7.0, 5.0)
+    cfg = Config(
+        home_price=7e6, home_appreciation_rate=0.05, init_net_monthly_income=0
+    )
+    curve = loan_to_value_curve(cfg, step=0.05)
+    shortfall = curve[curve["status"] == Status.SHORTFALL]
+    assert not shortfall.empty
+    _, ok_points, shortfall_points = _curve(at)["data"]
+    assert _array(ok_points["x"]).size == 0
+    np.testing.assert_allclose(
+        _array(shortfall_points["x"]), shortfall["loan_to_value_ratio"] * 100
+    )
+    assert shortfall_points["marker"]["symbol"] == "circle-open"
 
 
 def test_the_loan_to_value_curve_warns_without_an_ok_ratio(

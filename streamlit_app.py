@@ -19,6 +19,7 @@ from pydantic import ValidationError
 
 from dk_home_financing import Config, calc_results, plot
 from dk_home_financing.sweep import (
+    MAX_LOAN_TO_VALUE_RATIO,
     Status,
     best_ratio_grid,
     loan_to_value_curve,
@@ -441,6 +442,39 @@ def _show_cell(cfg: Config, cell: pd.Series | None) -> None:
         _show_loan_to_value(cell_cfg)
 
 
+# The loan-to-value curve's colors: the line and its OK points, its
+# shortfall points, and the bands of impossible ratios.
+_CURVE_COLOR = "#636efa"  # Plotly's first default color
+_SHORTFALL_COLOR = "darkorange"
+_UNAFFORDABLE_COLOR = "grey"
+_ABOVE_LOAN_COLOR = "mediumpurple"
+
+
+def _status_bands(
+    ratios: np.ndarray, mask: np.ndarray
+) -> list[tuple[float, float]]:
+    """The ratio ranges of the runs of masked points.
+
+    A run reaches halfway to its neighboring points, as the status
+    between two points is unknown, and stops at the first and last ratio.
+    """
+    edges = np.concatenate(
+        [ratios[:1], (ratios[:-1] + ratios[1:]) / 2, ratios[-1:]]
+    )
+    bands = []
+    i = 0
+    while i < len(ratios):
+        if not mask[i]:
+            i += 1
+            continue
+        j = i
+        while j + 1 < len(ratios) and mask[j + 1]:
+            j += 1
+        bands.append((float(edges[i]), float(edges[j + 1])))
+        i = j + 1
+    return bands
+
+
 def _show_loan_to_value(cfg: Config) -> None:
     """Final net worth per loan-to-value ratio."""
     st.caption(
@@ -448,45 +482,107 @@ def _show_loan_to_value(cfg: Config) -> None:
         f" inputs from the sidebar. The ratios run in steps of"
         f" {_GRID_RATIO_STEP:.0%}, as in the heatmap, from 0 to the sidebar"
         " loan amount (the most the household can borrow), at most 80 %"
-        " of the price. Gaps: the cash does not cover the down payment"
-        " and fees."
+        " of the price. Hollow orange circles: the monthly funds go"
+        " negative, so the value is rough. Grey band: the cash does not"
+        " cover the down payment and fees. Purple band: above the sidebar"
+        " loan amount."
     )
     df = loan_to_value_curve(cfg, step=_GRID_RATIO_STEP)
+    x = df["loan_to_value_ratio"].to_numpy() * 100
+    hover = {
+        "hovertemplate": "Loan-to-value: %{x:.1f} %<br>"
+        "Loan: %{customdata[0]:,.0f} DKK<br>"
+        "Net worth: %{y:,.0f} DKK<br>"
+        "Status: %{customdata[1]}<extra></extra>",
+        # Points at the axis ends show whole.
+        "cliponaxis": False,
+    }
 
+    def points(status: Status) -> pd.DataFrame:
+        return df[df["status"] == status]
+
+    ok = points(Status.OK)
+    shortfall = points(Status.SHORTFALL)
     fig = go.Figure(
-        go.Scatter(
-            x=df["loan_to_value_ratio"] * 100,
-            y=df["final_net_worth"],
-            customdata=np.column_stack([df["loan_amount"], df["status"]]),
-            mode="lines+markers",
-            name="Net worth",
-            hovertemplate="Loan-to-value: %{x:.1f} %<br>"
-            "Loan: %{customdata[0]:,.0f} DKK<br>"
-            "Net worth: %{y:,.0f} DKK<br>"
-            "Status: %{customdata[1]}<extra></extra>",
-        )
+        [
+            # The line runs through the OK and shortfall points.
+            go.Scatter(
+                x=x,
+                y=df["final_net_worth"],
+                mode="lines",
+                line={"color": _CURVE_COLOR},
+                showlegend=False,
+                hoverinfo="skip",
+            ),
+            go.Scatter(
+                x=ok["loan_to_value_ratio"] * 100,
+                y=ok["final_net_worth"],
+                customdata=np.column_stack([ok["loan_amount"], ok["status"]]),
+                mode="markers",
+                marker={"color": _CURVE_COLOR},
+                name="Net worth",
+                **hover,
+            ),
+            go.Scatter(
+                x=shortfall["loan_to_value_ratio"] * 100,
+                y=shortfall["final_net_worth"],
+                customdata=np.column_stack(
+                    [shortfall["loan_amount"], shortfall["status"]]
+                ),
+                mode="markers",
+                marker={
+                    "symbol": "circle-open",
+                    "size": 10,
+                    "color": _SHORTFALL_COLOR,
+                },
+                name="Shortfall (rough)",
+                **hover,
+            ),
+        ]
     )
+    # The same axis for every cell: up to the realkredit limit.
+    max_ratio = MAX_LOAN_TO_VALUE_RATIO * 100
     fig.update_layout(
         xaxis_title="Loan-to-value ratio (%)",
         yaxis_title="Net worth (DKK)",
+        xaxis_range=[0, max_ratio],
     )
+    unaffordable = (df["status"] == Status.UNAFFORDABLE).to_numpy()
+    for x0, x1 in _status_bands(x, unaffordable):
+        fig.add_vrect(
+            x0=x0,
+            x1=x1,
+            fillcolor=_UNAFFORDABLE_COLOR,
+            opacity=0.25,
+            line_width=0,
+            annotation_text="Cash too low",
+            annotation_position="top left",
+        )
+    if not math.isclose(x[-1], max_ratio):
+        fig.add_vrect(
+            x0=x[-1],
+            x1=max_ratio,
+            fillcolor=_ABOVE_LOAN_COLOR,
+            opacity=0.2,
+            line_width=0,
+            annotation_text="Above loan amount",
+            annotation_position="top right",
+        )
 
     # Shortfall values are too rough to compare, as in best_ratio_grid.
-    ok = df[df["status"] == Status.OK]
     if ok.empty:
         st.warning("No loan-to-value ratio is possible without a shortfall.")
     else:
         best = ok.loc[ok["final_net_worth"].idxmax()]
-        best_value = float(best["final_net_worth"])
-        best_ratio = float(best["loan_to_value_ratio"])
         fig.add_trace(
             go.Scatter(
-                x=[best_ratio * 100],
-                y=[best_value],
+                x=[float(best["loan_to_value_ratio"]) * 100],
+                y=[float(best["final_net_worth"])],
                 mode="markers",
                 marker={"symbol": "star", "size": 14},
                 name="Highest net worth",
                 hoverinfo="skip",
+                cliponaxis=False,
             )
         )
 
