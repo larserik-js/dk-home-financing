@@ -17,7 +17,7 @@ import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 from pydantic import ValidationError
 
-from dk_home_financing import Config, calc_results, plot
+from dk_home_financing import Config, Results, calc_results
 from dk_home_financing.sweep import (
     MAX_LOAN_TO_VALUE_RATIO,
     Status,
@@ -172,7 +172,51 @@ def _show_scenario(cfg: Config, plot_area: DeltaGenerator) -> None:
             f" {(month - 1) // 12 + 1}); later values are rough."
         )
 
-    plot_area.pyplot(plot(results))
+    plot_area.plotly_chart(_values_figure(results))
+
+
+def _values_figure(results: Results) -> go.Figure:
+    """A scenario's values over time; the net worth stands out."""
+    # The loan is a debt (negative), so the net worth is the sum of the
+    # other lines.
+    series = [
+        ("Home value", results.home_values, 2),
+        ("Investments", results.net_investment_values, 2),
+        ("Remaining loan", results.amortized_loan, 2),
+        ("Net worth", results.total_values, 4),
+    ]
+    fig = go.Figure(
+        [
+            go.Scatter(
+                x=values.ts,
+                y=values.values,
+                mode="lines",
+                line={"width": width},
+                name=name,
+                hovertemplate="%{y:,.0f} DKK",
+            )
+            for name, values, width in series
+        ]
+    )
+    # A dot on the final net worth, the headline value; on the net worth
+    # trace itself, so that it takes the line's theme color.
+    final = results.total_values
+    sizes = np.zeros(len(final.values))
+    sizes[-1] = 12
+    fig.update_traces(
+        selector={"name": "Net worth"},
+        mode="lines+markers",
+        marker={"size": sizes},
+        cliponaxis=False,
+    )
+    fig.update_layout(
+        xaxis_title="Years",
+        yaxis_title="Amount (DKK)",
+        hovermode="x unified",
+        xaxis_hoverformat=".1f",
+        legend={"orientation": "h", "y": 1.02, "yanchor": "bottom"},
+    )
+    return fig
 
 
 # The sliders move in fine steps; the heatmap cells are the multiples of

@@ -73,7 +73,7 @@ def test_an_invalid_field_is_reported_with_its_label(at: AppTest) -> None:
     assert _errors(at) == [
         "Initial cash (DKK): Input should be greater than or equal to 0"
     ]
-    assert not at.get("image")
+    assert not at.get("plotly_chart")
 
 
 def test_a_rate_limit_is_reported_in_percent(at: AppTest) -> None:
@@ -110,7 +110,8 @@ def test_the_heatmap_asks_for_a_click(at: AppTest) -> None:
     assert [info.value for info in at.info] == [
         "Click a cell to see its scenario."
     ]
-    assert not at.get("image")
+    # Only the heatmap.
+    assert len(at.get("plotly_chart")) == 1
 
 
 def test_a_clicked_cell_shows_its_scenario(at: AppTest) -> None:
@@ -144,8 +145,47 @@ def test_a_clicked_cell_shows_its_scenario(at: AppTest) -> None:
         "Initial investment",
     ]
     assert not at.info
-    # st.pyplot renders the figure as an image.
-    assert len(at.get("image")) == 1
+    # The heatmap, the scenario's values and the loan-to-value curve.
+    assert len(at.get("plotly_chart")) == 3
+
+
+def test_the_scenario_values_stand_out_the_net_worth(at: AppTest) -> None:
+    _click(at, 7.0, 5.0)
+    ratio = _grid(np.array([14]), np.array([5]))[
+        "best_loan_to_value_ratio"
+    ].iloc[0]
+    results = calc_results(
+        Config(
+            home_price=7e6,
+            home_appreciation_rate=0.05,
+            loan_amount=ratio * 7e6,
+        )
+    )
+    assert results is not None
+    # The heatmap, the scenario's values, the curve.
+    spec = json.loads(at.get("plotly_chart")[1].proto.spec)
+    traces = {trace["name"]: trace for trace in spec["data"]}
+    assert list(traces) == [
+        "Home value",
+        "Investments",
+        "Remaining loan",
+        "Net worth",
+    ]
+    for name, values in [
+        ("Home value", results.home_values),
+        ("Investments", results.net_investment_values),
+        ("Remaining loan", results.amortized_loan),
+        ("Net worth", results.total_values),
+    ]:
+        np.testing.assert_allclose(_array(traces[name]["x"]), values.ts)
+        np.testing.assert_allclose(_array(traces[name]["y"]), values.values)
+    net_worth = traces["Net worth"]
+    assert net_worth["line"]["width"] > traces["Home value"]["line"]["width"]
+    # A dot on the final value only.
+    sizes = _array(net_worth["marker"]["size"])
+    assert sizes[-1] > 0
+    assert not sizes[:-1].any()
+    assert spec["layout"]["hovermode"] == "x unified"
 
 
 def test_a_clicked_blank_cell_shows_only_its_curve(at: AppTest) -> None:
@@ -155,7 +195,7 @@ def test_a_clicked_blank_cell_shows_only_its_curve(at: AppTest) -> None:
     assert [info.value for info in at.info] == [
         "This cell has no loan-to-value ratio without a shortfall."
     ]
-    assert not at.get("image")
+    # The heatmap and the curve, no scenario values.
     assert len(at.get("plotly_chart")) == 2
 
 
@@ -184,7 +224,7 @@ def test_the_clicked_cell_stays_when_an_input_changes(at: AppTest) -> None:
     _clear_selection(at)
     at.number_input(key="init_cash").set_value(6e6).run()
     assert at.subheader[0].value == "Scenario: 7,000,000 DKK at 5.0%/year"
-    assert len(at.get("plotly_chart")) == 2
+    assert len(at.get("plotly_chart")) == 3
 
 
 def test_the_clicked_cell_returns_with_its_range(at: AppTest) -> None:
@@ -388,10 +428,10 @@ def test_the_heatmap_warns_when_nothing_is_possible(at: AppTest) -> None:
 
 
 def _curve(at: AppTest) -> dict[str, Any]:
-    """The loan-to-value curve's Plotly spec (the second chart)."""
+    """The loan-to-value curve's Plotly spec (the last chart)."""
     charts = at.get("plotly_chart")
-    assert len(charts) == 2
-    spec: dict[str, Any] = json.loads(charts[1].proto.spec)
+    assert len(charts) >= 2
+    spec: dict[str, Any] = json.loads(charts[-1].proto.spec)
     return spec
 
 
