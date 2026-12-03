@@ -22,6 +22,10 @@ from dk_home_financing.fields import field_choices, is_fraction
 APP_PATH = Path(__file__).parents[1] / "streamlit_app.py"
 
 
+# The heatmap sets these per cell.
+NOT_IN_SIDEBAR = {"home_price", "home_appreciation_rate"}
+
+
 @pytest.fixture
 def at() -> AppTest:
     return AppTest.from_file(str(APP_PATH)).run()
@@ -37,10 +41,12 @@ def test_app_runs_without_errors_and_shows_the_plot(at: AppTest) -> None:
     assert at.title[0].value == "Danish home financing"
 
 
-def test_every_config_field_has_a_widget_with_its_default(
+def test_every_sidebar_field_has_a_widget_with_its_default(
     at: AppTest,
 ) -> None:
     for name, field in Config.model_fields.items():
+        if name in NOT_IN_SIDEBAR:
+            continue
         if field_choices(name) is not None:
             assert at.radio(key=name).value == field.default
             continue
@@ -48,23 +54,31 @@ def test_every_config_field_has_a_widget_with_its_default(
         assert at.number_input(key=name).value == pytest.approx(expected)
 
 
+def test_the_heatmap_fields_are_not_in_the_sidebar(at: AppTest) -> None:
+    keys = {widget.key for widget in at.sidebar.number_input}
+    assert not keys & NOT_IN_SIDEBAR
+    assert "Home" not in [header.value for header in at.sidebar.subheader]
+
+
 def test_rates_are_converted_from_percent(at: AppTest) -> None:
     # -50 % is valid; -50 as a fraction would be below the -100 % floor.
-    at.number_input(key="home_appreciation_rate").set_value(-50).run()
+    at.number_input(key="financial_return_rate").set_value(-50).run()
     assert not at.error
 
 
 def test_an_invalid_field_is_reported_with_its_label(at: AppTest) -> None:
-    at.number_input(key="home_price").set_value(0).run()
+    at.number_input(key="init_cash").set_value(-1).run()
     assert not at.exception
-    assert _errors(at) == ["Home price (DKK): Input should be greater than 0"]
+    assert _errors(at) == [
+        "Initial cash (DKK): Input should be greater than or equal to 0"
+    ]
     assert not at.get("image")
 
 
 def test_a_rate_limit_is_reported_in_percent(at: AppTest) -> None:
-    at.number_input(key="home_appreciation_rate").set_value(-150).run()
+    at.number_input(key="financial_return_rate").set_value(-150).run()
     assert _errors(at) == [
-        "Home appreciation (%/year): Input should be greater than -100%"
+        "Investment return (%/year): Input should be greater than -100%"
     ]
 
 

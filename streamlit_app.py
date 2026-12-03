@@ -34,8 +34,6 @@ from dk_home_financing.fields import (
 
 # Short widget labels; the field descriptions become the help tooltips.
 _LABELS = {
-    "home_price": "Home price (DKK)",
-    "home_appreciation_rate": "Home appreciation (%/year)",
     "init_cash": "Initial cash (DKK)",
     "init_net_monthly_income": "Net monthly income (DKK)",
     "init_monthly_living_expenses": "Monthly living expenses (DKK)",
@@ -98,10 +96,16 @@ def _dkk(amount: float) -> str:
 st.set_page_config(layout="wide")
 st.title("Danish home financing")
 
+# The heatmap sets these per cell; Config keeps its defaults for them.
+_NOT_IN_SIDEBAR = {"home_price", "home_appreciation_rate"}
+
 values = {}
 for group, names in FIELD_GROUPS.items():
+    shown = [name for name in names if name not in _NOT_IN_SIDEBAR]
+    if not shown:
+        continue
     st.sidebar.subheader(group)
-    for name in names:
+    for name in shown:
         values[name] = _field_input(name)
 
 try:
