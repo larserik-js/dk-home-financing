@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
 from pydantic import ValidationError
 
 from dk_home_financing import Config, calc_results, plot
@@ -93,6 +94,7 @@ def _dkk(amount: float) -> str:
     return f"{amount:,.0f} DKK"
 
 
+st.set_page_config(layout="wide")
 st.title("Danish home financing")
 
 values = {}
@@ -112,8 +114,8 @@ except ValidationError as e:
     st.stop()
 
 
-def _show_scenario(cfg: Config) -> None:
-    """A scenario's key figures and values over time."""
+def _show_scenario(cfg: Config, plot_area: DeltaGenerator) -> None:
+    """A scenario's key figures, and its values over time in `plot_area`."""
     results = calc_results(cfg)
     if results is None:
         st.error(
@@ -122,7 +124,8 @@ def _show_scenario(cfg: Config) -> None:
         return
 
     loan = results.realkredit_loan
-    # Two rows of three; st.columns stack on narrow screens.
+    # Two rows of three: one row of six cuts the values off. st.columns
+    # stack on narrow screens.
     row1 = st.columns(3)
     row1[0].metric(
         f"Net worth after {cfg.n_years} years",
@@ -156,7 +159,7 @@ def _show_scenario(cfg: Config) -> None:
             f" {(month - 1) // 12 + 1}); later values are rough."
         )
 
-    st.pyplot(plot(results))
+    plot_area.pyplot(plot(results))
 
 
 # The sliders move in fine steps; the heatmap cells are the multiples of
@@ -414,19 +417,28 @@ def _show_cell(cfg: Config, cell: pd.Series | None) -> None:
         cfg.model_dump()
         | {"home_price": price, "home_appreciation_rate": rate}
     )
-    if math.isnan(ratio):
-        st.info("This cell has no loan-to-value ratio without a shortfall.")
-    else:
-        st.caption(
-            f"At the best loan-to-value ratio, {ratio:.0%}, with the other"
-            " inputs from the sidebar."
-        )
-        _show_scenario(
-            Config.model_validate(
-                cell_cfg.model_dump() | {"loan_amount": ratio * price}
+    # The scenario's metrics span the page; its plot and the curve share
+    # the row below.
+    top = st.container()
+    left, right = st.columns(2)
+    with top:
+        if math.isnan(ratio):
+            st.info(
+                "This cell has no loan-to-value ratio without a shortfall."
             )
-        )
-    _show_loan_to_value(cell_cfg)
+        else:
+            st.caption(
+                f"At the best loan-to-value ratio, {ratio:.0%}, with the"
+                " other inputs from the sidebar."
+            )
+            _show_scenario(
+                Config.model_validate(
+                    cell_cfg.model_dump() | {"loan_amount": ratio * price}
+                ),
+                left,
+            )
+    with right:
+        _show_loan_to_value(cell_cfg)
 
 
 def _show_loan_to_value(cfg: Config) -> None:
@@ -477,10 +489,6 @@ def _show_loan_to_value(cfg: Config) -> None:
                 hoverinfo="skip",
             )
         )
-        columns = st.columns(3)
-        columns[0].metric("Highest net worth", _dkk(best_value))
-        columns[1].metric("At loan-to-value", f"{best_ratio:.1%}")
-        columns[2].metric("At loan amount", _dkk(float(best["loan_amount"])))
 
     st.plotly_chart(fig)
 

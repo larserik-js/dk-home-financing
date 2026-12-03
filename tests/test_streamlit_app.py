@@ -109,7 +109,7 @@ def test_a_clicked_cell_shows_its_scenario(at: AppTest) -> None:
     results = calc_results(cfg)
     assert results is not None
     assert at.subheader[0].value == ("Scenario: 7,000,000 DKK at 5.0%/year")
-    # The heatmap's metrics come first, the loan-to-value curve's last.
+    # The heatmap's metrics come first.
     metrics = {metric.label: metric.value for metric in at.metric[4:10]}
     assert metrics["Net worth after 30 years"] == (
         f"{results.final_net_worth:,.0f} DKK"
@@ -298,14 +298,18 @@ def test_a_clicked_cell_shows_its_loan_to_value_curve(at: AppTest) -> None:
     curve = loan_to_value_curve(cfg, step=0.05)
     ok = curve[curve["status"] == Status.OK]
     best = ok.loc[ok["final_net_worth"].idxmax()]
-    # After the heatmap's 4 metrics and the scenario's 6.
-    metrics = {metric.label: metric.value for metric in at.metric[10:]}
-    assert metrics == {
-        "Highest net worth": f"{best['final_net_worth']:,.0f} DKK",
-        "At loan-to-value": f"{best['loan_to_value_ratio']:.1%}",
-        "At loan amount": f"{best['loan_amount']:,.0f} DKK",
-    }
-    assert len(at.get("plotly_chart")) == 2
+    # The heatmap's 4 metrics and the scenario's 6; the curve has none.
+    assert len(at.metric) == 10
+    charts = at.get("plotly_chart")
+    assert len(charts) == 2
+    line, star = json.loads(charts[1].proto.spec)["data"]
+    np.testing.assert_allclose(
+        _array(line["x"]), curve["loan_to_value_ratio"] * 100
+    )
+    np.testing.assert_allclose(
+        _array(star["x"]), [best["loan_to_value_ratio"] * 100]
+    )
+    np.testing.assert_allclose(_array(star["y"]), [best["final_net_worth"]])
 
 
 def test_the_loan_to_value_curve_warns_without_an_ok_ratio(
