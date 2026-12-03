@@ -145,33 +145,25 @@ def _show_scenario(cfg: Config, plot_area: DeltaGenerator) -> None:
         return
 
     loan = results.realkredit_loan
-    # Two rows of three: one row of six cuts the values off. st.columns
-    # stack on narrow screens.
-    row1 = st.columns(3)
-    row1[0].metric(
-        f"Net worth after {cfg.n_years} years",
-        _dkk(results.final_net_worth),
-        help="Home value plus investments, minus the remaining loan",
+    st.markdown(
+        f"#### Net worth after {cfg.n_years} years:"
+        f" {_dkk(results.final_net_worth)}"
     )
-    row1[1].metric(
-        "First monthly payment",
-        _dkk(results.first_monthly_payment),
-        help="Rises after an interest-only period",
-    )
-    row1[2].metric(
-        "Initial investment",
-        _dkk(results.init_investment),
-        help="Cash left after the down payment and loan fees",
-    )
-    row2 = st.columns(3)
-    row2[0].metric(
+    # The loan first, then what is left of the cash.
+    columns = st.columns(4)
+    columns[0].metric(
         "Loan principal",
         _dkk(loan.init_principal),
         help=f"{loan.loan_to_value_ratio:.0%} of the price, kurstab and"
         " kursskæring included",
     )
-    row2[1].metric("Down payment", _dkk(loan.down_payment))
-    row2[2].metric("Loan fees", _dkk(loan.fees))
+    columns[1].metric("Down payment", _dkk(loan.down_payment))
+    columns[2].metric("Loan fees", _dkk(loan.fees))
+    columns[3].metric(
+        "Initial investment",
+        _dkk(results.init_investment),
+        help="Cash left after the down payment and loan fees",
+    )
 
     if results.first_shortfall_month is not None:
         month = results.first_shortfall_month

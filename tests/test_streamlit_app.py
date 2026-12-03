@@ -124,21 +124,24 @@ def test_a_clicked_cell_shows_its_scenario(at: AppTest) -> None:
     results = calc_results(cfg)
     assert results is not None
     assert at.subheader[0].value == ("Scenario: 7,000,000 DKK at 5.0%/year")
+    assert at.markdown[0].value == (
+        f"#### Net worth after 30 years: {results.final_net_worth:,.0f} DKK"
+    )
+    loan = results.realkredit_loan
     # The heatmap's metrics come first.
-    metrics = {metric.label: metric.value for metric in at.metric[4:10]}
-    assert metrics["Net worth after 30 years"] == (
-        f"{results.final_net_worth:,.0f} DKK"
-    )
-    assert metrics["First monthly payment"] == (
-        f"{results.first_monthly_payment:,.0f} DKK"
-    )
+    metrics = {metric.label: metric.value for metric in at.metric[4:]}
+    assert metrics == {
+        "Loan principal": f"{loan.init_principal:,.0f} DKK",
+        "Down payment": f"{loan.down_payment:,.0f} DKK",
+        "Loan fees": f"{loan.fees:,.0f} DKK",
+        "Initial investment": f"{results.init_investment:,.0f} DKK",
+    }
+    # The loan first, then what is left of the cash.
     assert list(metrics) == [
-        "Net worth after 30 years",
-        "First monthly payment",
-        "Initial investment",
         "Loan principal",
         "Down payment",
         "Loan fees",
+        "Initial investment",
     ]
     assert not at.info
     # st.pyplot renders the figure as an image.
@@ -398,8 +401,8 @@ def test_a_clicked_cell_shows_its_loan_to_value_curve(at: AppTest) -> None:
     curve = loan_to_value_curve(cfg, step=0.05)
     ok = curve[curve["status"] == Status.OK]
     best = ok.loc[ok["final_net_worth"].idxmax()]
-    # The heatmap's 4 metrics and the scenario's 6; the curve has none.
-    assert len(at.metric) == 10
+    # The heatmap's 4 metrics and the scenario's 4; the curve has none.
+    assert len(at.metric) == 8
     spec = _curve(at)
     line, ok_points, shortfall, star = spec["data"]
     np.testing.assert_allclose(
