@@ -171,6 +171,8 @@ def _show_scenario(cfg: Config) -> None:
             f" {(month - 1) // 12 + 1}); later values are rough."
         )
 
+    # Smaller than the net worth headline, which stays the main finding.
+    st.markdown("##### Values over time")
     st.plotly_chart(_values_figure(results))
 
 
@@ -555,6 +557,7 @@ def _status_bands(
 
 def _show_loan_to_value(cfg: Config, cap_loan: bool) -> None:
     """Final net worth per loan-to-value ratio."""
+    st.markdown("##### Net worth per loan-to-value ratio")
     above_loan = " Purple band: above the max loan amount." if cap_loan else ""
     st.caption(
         "Final net worth for each loan-to-value ratio, with the other"

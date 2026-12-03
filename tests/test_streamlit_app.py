@@ -149,6 +149,26 @@ def test_a_clicked_cell_shows_its_scenario(at: AppTest) -> None:
     assert len(at.get("plotly_chart")) == 3
 
 
+def test_each_chart_of_a_clicked_cell_has_a_heading(at: AppTest) -> None:
+    _click(at, 7.0, 5.0)
+    headings = [
+        markdown.value
+        for markdown in at.markdown
+        if markdown.value.startswith("##### ")
+    ]
+    assert headings == [
+        "##### Values over time",
+        "##### Net worth per loan-to-value ratio",
+    ]
+
+
+def test_a_blank_cell_has_only_the_curve_heading(at: AppTest) -> None:
+    _click(at, 13.0, 5.0)
+    assert [markdown.value for markdown in at.markdown] == [
+        "##### Net worth per loan-to-value ratio"
+    ]
+
+
 def test_the_scenario_values_stand_out_the_net_worth(at: AppTest) -> None:
     _click(at, 7.0, 5.0)
     ratio = _grid(np.array([14]), np.array([5]))[
