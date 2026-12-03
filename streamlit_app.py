@@ -14,7 +14,6 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from streamlit.delta_generator import DeltaGenerator
 from pydantic import ValidationError
 
 from dk_home_financing import Config, Results, calc_results
@@ -135,8 +134,8 @@ except ValidationError as e:
     st.stop()
 
 
-def _show_scenario(cfg: Config, plot_area: DeltaGenerator) -> None:
-    """A scenario's key figures, and its values over time in `plot_area`."""
+def _show_scenario(cfg: Config) -> None:
+    """A scenario's key figures and values over time."""
     results = calc_results(cfg)
     if results is None:
         st.error(
@@ -172,7 +171,7 @@ def _show_scenario(cfg: Config, plot_area: DeltaGenerator) -> None:
             f" {(month - 1) // 12 + 1}); later values are rough."
         )
 
-    plot_area.plotly_chart(_values_figure(results))
+    st.plotly_chart(_values_figure(results))
 
 
 def _values_figure(results: Results) -> go.Figure:
@@ -505,28 +504,20 @@ def _show_cell(cfg: Config, cap_loan: bool, cell: pd.Series | None) -> None:
     ratio = float(cell["best_loan_to_value_ratio"])
     st.subheader(f"Scenario: {_dkk(price)} at {rate:.1%}/year")
     cell_cfg = _cell_config(cfg, price, rate, cap_loan)
-    # The scenario's metrics span the page; its plot and the curve share
-    # the row below.
-    top = st.container()
-    left, right = st.columns(2)
-    with top:
-        if math.isnan(ratio):
-            st.info(
-                "This cell has no loan-to-value ratio without a shortfall."
+    # Each plot gets its own full-width row.
+    if math.isnan(ratio):
+        st.info("This cell has no loan-to-value ratio without a shortfall.")
+    else:
+        st.caption(
+            f"At the best loan-to-value ratio, {ratio:.0%}, with the other"
+            " inputs from the sidebar."
+        )
+        _show_scenario(
+            Config.model_validate(
+                cell_cfg.model_dump() | {"loan_amount": ratio * price}
             )
-        else:
-            st.caption(
-                f"At the best loan-to-value ratio, {ratio:.0%}, with the"
-                " other inputs from the sidebar."
-            )
-            _show_scenario(
-                Config.model_validate(
-                    cell_cfg.model_dump() | {"loan_amount": ratio * price}
-                ),
-                left,
-            )
-    with right:
-        _show_loan_to_value(cell_cfg, cap_loan)
+        )
+    _show_loan_to_value(cell_cfg, cap_loan)
 
 
 # The loan-to-value curve's colors: the line and its OK points, its
