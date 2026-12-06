@@ -56,9 +56,8 @@ homefin: error: argument -p/--price: Input should be greater than 0
 ```
 
 ## Web app
-A Streamlit app shows the scenario in the browser, with the inputs in a
-sidebar. A second tab shows a heatmap of the final net worth over home
-prices and appreciation rates, with the other inputs from the sidebar.
+A Streamlit app shows which home price and loan-to-value ratio leave the
+highest net worth; see [the app's specification](docs/prd/app.md).
 With the `app` extra installed (see Setup), start it from the project root
 folder; it opens at http://localhost:8501:
 ```sh
