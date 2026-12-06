@@ -9,6 +9,13 @@ from .typing_aliases import FloatArray
 
 
 class NetFinancialValues(MonthlySequence):
+    """The invested funds' value each month, after the equity tax.
+
+    Each month's `monthly_funds` (index 0: the cash left at the start)
+    are added after that month's return. The tax on the year's gains is
+    withheld month by month (ADR 0002); the cutoff is per adult.
+    """
+
     def __init__(
         self,
         n_years: int,
@@ -33,6 +40,7 @@ class NetFinancialValues(MonthlySequence):
 
     @property
     def taxes(self) -> FloatArray:
+        """The equity tax withheld each month; a loss gives it back."""
         return self._taxes
 
     def _calc_yearly_tax(self, yearly_gain: float, year: int) -> float:
