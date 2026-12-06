@@ -38,6 +38,13 @@ class IndexedMonthlyAmounts(MonthlySequence):
 
 
 class MonthlyFunds(MonthlySequence):
+    """The money left to invest each month; negative is a shortfall.
+
+    Net income minus living expenses, loan payments and home taxes, plus
+    the interest deduction. Index 0 holds `cash_after_loan`. The
+    deduction's cutoff is per adult (ADR 0003).
+    """
+
     def __init__(
         self,
         n_years: int,
