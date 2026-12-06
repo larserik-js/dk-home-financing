@@ -15,6 +15,8 @@ from .typing_aliases import FloatArray
 
 
 class PointSequence(ABC):
+    """Values at time points; subclasses set `_ts` and `_values`."""
+
     _ts: FloatArray
     _values: FloatArray
 
@@ -44,24 +46,36 @@ class PointSequence(ABC):
 
     @property
     def ts(self) -> FloatArray:
+        """The time points, in years from the start."""
         return self._ts
 
     @property
     def values(self) -> FloatArray:
+        """The values, one per time point."""
         return self._values
 
 
 class MonthlySequence(PointSequence):
+    """A sequence with `12 * n_years + 1` monthly time points."""
+
     def __init__(self, n_years: int) -> None:
         self._ts = np.linspace(0.0, n_years, 12 * n_years + 1)
 
 
 class YearlySequence(PointSequence):
+    """A sequence with `n_years + 1` yearly time points."""
+
     def __init__(self, n_years: int) -> None:
         self._ts = np.linspace(0.0, n_years, n_years + 1)
 
 
 class TotalValues(PointSequence):
+    """The sum of sequences, on the union of their time points.
+
+    Between its own points, a sequence keeps its last value; before its
+    first point it counts as 0.
+    """
+
     def __init__(self, point_sequences: Sequence[PointSequence]) -> None:
         self._point_sequences = point_sequences
         self._ts = self._calc_ts()
