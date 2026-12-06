@@ -44,6 +44,11 @@ def calc_bracket_taxes(
     high_rate: float,
     taxable_values: FloatArray,
 ) -> FloatArray:
+    """Tax each value at `low_rate` up to `cutoff`, `high_rate` above.
+
+    `cutoff` is a scalar or one cutoff per value. A negative value gives
+    a negative tax at `low_rate`.
+    """
     low_bracket_values = np.minimum(taxable_values, cutoff)
     high_bracket_values = np.maximum(taxable_values - cutoff, 0.0)
     low_taxes = low_rate * low_bracket_values
