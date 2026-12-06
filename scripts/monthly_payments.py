@@ -94,6 +94,7 @@ def _plot(results: _Results) -> Figure:
 
 
 def main() -> None:
+    """Plot the payments for 1-5M DKK loans over 30 years; save it."""
     min_loan_amount = 1e6
     max_loan_amount = 5e6
     n_years = 30
