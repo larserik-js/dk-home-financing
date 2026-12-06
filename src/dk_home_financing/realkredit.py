@@ -32,6 +32,12 @@ _KURSSIKRING_RATE = 0.005
 
 
 class RealkreditLoanFees:
+    """The one-off fees of a loan: 0 if the loan amount is 0.
+
+    Tinglysningsafgift, kurtage and kurssikring depend on the nominal
+    loan amount; ekspeditionsgebyr and lawyer fees are fixed.
+    """
+
     def __init__(self, nominal_loan_amount: float) -> None:
         self._nominal_loan_amount = nominal_loan_amount
         self._tinglysningsafgift = self._calc_tinglysningsafgift()
@@ -74,10 +80,18 @@ class RealkreditLoanFees:
 
     @property
     def tot_fees(self) -> float:
+        """The sum of all fees."""
         return self._tot_fees
 
 
 class RealkreditLoan:
+    """A realkredit loan of `loan_amount` on a home of `home_price`.
+
+    Bidrag is the average of the bracket rates, weighted by the share of
+    the loan in each loan-to-value bracket; a share above 80 % carries
+    no bidrag.
+    """
+
     def __init__(
         self,
         loan_amount: float,
@@ -138,20 +152,25 @@ class RealkreditLoan:
 
     @property
     def loan_to_value_ratio(self) -> float:
+        """The loan amount divided by the home price."""
         return self._loan_to_value_ratio
 
     @property
     def down_payment(self) -> float:
+        """The home price minus the loan amount."""
         return self._down_payment
 
     @property
     def init_principal(self) -> float:
+        """The loan amount plus kurstab and kursskæring."""
         return self._init_principal
 
     @property
     def fees(self) -> float:
+        """The one-off fees; see `RealkreditLoanFees`."""
         return self._fees
 
     @property
     def interest_rate_with_bidrag(self) -> float:
+        """The nominal interest rate plus bidrag."""
         return self._interest_rate_with_bidrag
