@@ -97,6 +97,12 @@ def _plot_and_format(ax: Axes, artists: list[_Artist]) -> None:
 
 
 def plot(results: Results) -> Figure:
+    """Plot the home, investment, loan and total values over the years.
+
+    Each line's first and last values are labeled; a dashed line marks
+    the first shortfall, if any. The figure is not registered with
+    pyplot, so nothing needs to close it.
+    """
     # A bare Figure, not pyplot: pyplot keeps every figure it creates in a
     # global registry until closed, which a long-running server (Streamlit)
     # would fill up. savefig and st.pyplot work on it as usual.
