@@ -31,6 +31,12 @@ def _calc_cash_after_loan(
 
 @dataclass
 class Results:
+    """A scenario's time series and key figures.
+
+    The monthly sequences have `12 * n_years + 1` values, the yearly ones
+    `n_years + 1`; index 0 is the start, when the loan is taken.
+    """
+
     home_values: HomeValues
     realkredit_loan: RealkreditLoan
     amortized_loan: AmortizedLoan
@@ -59,10 +65,12 @@ class Results:
 
     @property
     def final_net_worth(self) -> float:
+        """Net worth at the end of the last simulated year."""
         return float(self.total_values.values[-1])
 
 
 def _first_shortfall_month(monthly_funds: FloatArray) -> int | None:
+    """Return the index of the first negative month, or None if none is."""
     shortfall_months = np.flatnonzero(monthly_funds < 0.0)
     if shortfall_months.size == 0:
         return None
@@ -70,7 +78,9 @@ def _first_shortfall_month(monthly_funds: FloatArray) -> int | None:
 
 
 def calc_results(cfg: Config) -> Results | None:
-    """Return None if the cash does not cover the down payment and fees.
+    """Calculate the scenario of `cfg`.
+
+    Return None if the cash does not cover the down payment and fees.
 
     Monthly shortfalls later on do not stop the calculation; see
     `Results.first_shortfall_month`.
