@@ -15,6 +15,15 @@ FRACTION: JsonDict = {"unit": "fraction"}
 
 
 class Config(BaseModel):
+    """The inputs of one scenario, with their defaults and limits.
+
+    Amounts are in DKK and per household (ADR 0003); rates are fractions
+    (0.03 = 3 %). Each field's description states its meaning and its
+    assumptions. Unknown fields and values out of range raise
+    `pydantic.ValidationError`, as does an interest-only period that is
+    not shorter than the years simulated.
+    """
+
     model_config = ConfigDict(extra="forbid")
 
     home_price: float = Field(1e7, gt=0, description="The home price")
