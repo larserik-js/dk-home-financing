@@ -23,33 +23,8 @@ Dependencies are managed with `uv` (Python 3.12).
 
 ## Architecture
 
-- `src/dk_home_financing/` is the library, plus the `homefin` CLI
-  (`cli.py`, a `[project.scripts]` entry point); `scripts/` holds the
-  research scripts. Generated files go to `outputs/` (gitignored) via
-  `output.OutputManager`.
-- Public API in `__init__.py`: `Config`, `calc_results`, `Results`,
-  `plot`. Danish terms in names are intentional.
-- **Inputs** (`config.py`): `Config` (Pydantic); rate fields carry
-  `json_schema_extra=FRACTION` so UIs can show them in percent.
-- **Scenario** (`scenario.py`): `calc_results` wires the parts together
-  into `Results`. The parts, each a time series:
-  `realkredit` (loan, bidrag, fees) + `amortization` (annuity schedule),
-  `home` (values, ejendomsværdiskat and grundskyld), `cashflow` (income,
-  expenses, interest deduction), `investments` (returns, equity tax).
-- **Time series** (`sequences.py`): `MonthlySequence` / `YearlySequence` /
-  `TotalValues` subclass `PointSequence` and implement `_calc_values`.
-  `indexation` grows amounts yearly; `tax` holds rates and bracket taxes.
-- **Sweeps** (`sweep.py`): UI-free grids of scenarios that vary some
-  `Config` fields; one table row per scenario, with a `Status` for
-  impossible purchases (NaN) and shortfalls.
-- **Field metadata** (`fields.py`): UI-free display groups, percent
-  fields and input types of `Config`, shared by the CLI and the app.
-- **Presentation**: `plotting.plot` (matplotlib), `cli.py`, and the
-  Streamlit app `streamlit_app.py` at the repo root (a script, so absolute
-  imports); imports point one way: config <- parts <- scenario <-
-  plotting/cli/app.
-- `scripts/real_estate_returns.py` is a self-contained Boliga scraper with a
-  parquet cache in the user cache dir.
+Read `docs/architecture.md` before changing code: layers, time series,
+modeling principles, and where specifications and docstrings go.
 
 ## Working preferences
 
@@ -68,6 +43,5 @@ Dependencies are managed with `uv` (Python 3.12).
 
 ## Long-term direction
 
-This repo was split out of `personal-economy` and is being polished into a
-showcase app. The plan and a commit-level todo list live in `ROADMAP.md`,
+This repo is being polished into a showcase app. The plan and a commit-level todo list live in `ROADMAP.md`,
 a local file that is never committed.
