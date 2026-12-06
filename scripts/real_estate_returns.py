@@ -369,6 +369,7 @@ def _save_table(
 
 
 def main() -> None:
+    """Fetch the price histories and save the returns table."""
     area_codes = _get_area_codes()
     property_type_inds = [0, 1]
 
