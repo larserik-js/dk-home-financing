@@ -7,6 +7,8 @@ from .typing_aliases import FloatArray
 
 
 class HomeValues(YearlySequence):
+    """The home's value each year, growing at the appreciation rate."""
+
     def __init__(
         self, n_years: int, home_price: float, home_appreciation_rate: float
     ) -> None:
@@ -23,6 +25,14 @@ class HomeValues(YearlySequence):
 
 
 class HomeTaxes(MonthlySequence):
+    """Monthly ejendomsværdiskat and grundskyld, as positive amounts.
+
+    Year k is taxed on the home value at its end, in 12 equal payments.
+    The public assessment is 80 % of the home value and the land value
+    60 % of that (crude estimates); both are taxed at 80 % of their
+    value (forsigtighedsprincippet).
+    """
+
     def __init__(
         self,
         n_years: int,
