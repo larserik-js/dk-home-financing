@@ -4,6 +4,11 @@ from pathlib import Path
 
 
 class OutputManager:
+    """Build file paths under `base_dir`.
+
+    A relative `base_dir` is taken from the working directory.
+    """
+
     def __init__(self, base_dir: str):
         self._base_dir = Path(base_dir)
 
@@ -12,4 +17,5 @@ class OutputManager:
         return path
 
     def file_path(self, filename: str) -> Path:
+        """Return the path of `filename`, creating its parent folders."""
         return self._prepare(self._base_dir / filename)
