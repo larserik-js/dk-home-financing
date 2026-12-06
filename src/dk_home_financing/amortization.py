@@ -15,6 +15,8 @@ from .typing_aliases import FloatArray
 
 
 class PaymentSchedule(TypedDict):
+    """Monthly principal, interest and total payments, 0 at index 0."""
+
     principal_values: FloatArray
     interest_values: FloatArray
     total_values: FloatArray
@@ -29,6 +31,12 @@ def annuity_payment[T: (float, FloatArray)](
 
 
 class AmortizedLoan(MonthlySequence):
+    """An annuity loan's remaining debt, month by month.
+
+    The values are negative (debt) and start at `-init_principal`;
+    `loan_duration` and `n_interest_only_years` are in years.
+    """
+
     def __init__(
         self,
         init_principal: float,
@@ -47,11 +55,13 @@ class AmortizedLoan(MonthlySequence):
 
     @cached_property
     def monthly_interest_rate(self) -> float:
+        """The nominal annual rate divided by 12."""
         monthly_interest_rate = self._nominal_interest_rate / 12
         return monthly_interest_rate
 
     @cached_property
     def monthly_payment_after_interest_only_period(self) -> float:
+        """The fixed payment once principal is being repaid."""
         n_months_after_io_period = (
             self._total_months - self._n_interest_only_months
         )
@@ -63,6 +73,7 @@ class AmortizedLoan(MonthlySequence):
 
     @cached_property
     def payment_schedule(self) -> PaymentSchedule:
+        """The payments; index m + 1 holds the payment in month m."""
         principal_values = np.zeros_like(self._ts)
         interest_values = np.zeros_like(self._ts)
 
