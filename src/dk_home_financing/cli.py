@@ -160,6 +160,11 @@ def _print_info(cfg: Cfg, results: scenario.Results) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run one scenario: print its key figures and save its plot.
+
+    `argv` defaults to the command line. Return the exit code: 1 if the
+    home is not affordable, else 0. Invalid options exit with code 2.
+    """
     cfg, output_dir = _params_from_cli(argv)
 
     results = scenario.calc_results(cfg)
