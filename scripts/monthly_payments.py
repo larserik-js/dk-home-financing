@@ -1,3 +1,11 @@
+"""Plot monthly annuity payments against the loan amount.
+
+One line per nominal loan interest rate (the ranges are set in `main`).
+Writes the plot to `outputs/monthly_payments.pdf`.
+
+Run from the repo root: `uv run python scripts/monthly_payments.py`.
+"""
+
 from functools import cached_property
 
 import matplotlib.pyplot as plt

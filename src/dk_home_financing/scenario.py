@@ -1,3 +1,11 @@
+"""One scenario: the parts wired together from a `Config`.
+
+`calc_results` takes the loan, pays the down payment and fees from the
+initial cash, invests the rest, and then each month invests what is left
+of the income. The net worth is the home value plus the investments,
+minus the remaining loan.
+"""
+
 from dataclasses import dataclass
 
 import numpy as np

@@ -1,3 +1,10 @@
+"""The loan's monthly payments and remaining debt: an annuity loan.
+
+The loan rate is nominal, compounded monthly (ADR 0001). During an
+interest-only period only interest is paid; afterwards a fixed monthly
+payment repays the principal over the remaining months.
+"""
+
 from functools import cached_property
 from typing import TypedDict
 

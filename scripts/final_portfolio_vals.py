@@ -1,3 +1,13 @@
+"""Compare final net worth across loan amounts and home prices.
+
+Runs a grid of scenarios over home prices, loan amounts, loan interest
+rates and home appreciation rates (the ranges are set in `_main`), in
+parallel processes. Writes the table to `outputs/final_portfolio_vals.csv`
+and a plot to `outputs/final_portfolio_vals.pdf`.
+
+Run from the repo root: `uv run python scripts/final_portfolio_vals.py`.
+"""
+
 from itertools import product
 from concurrent.futures import ProcessPoolExecutor
 

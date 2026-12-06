@@ -1,3 +1,11 @@
+"""Danish tax rates and the two-bracket tax.
+
+Rates are those of 2026; municipal rates are those of Copenhagen. The
+comments name the law or source of each figure. Amounts are per person;
+callers multiply by the number of adults (ADR 0003) and index the
+cutoffs (ADR 0004).
+"""
+
 import numpy as np
 
 from .typing_aliases import FloatArray

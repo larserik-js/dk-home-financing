@@ -1,3 +1,10 @@
+"""Time series of monthly or yearly values, starting at year 0.
+
+A sequence holds its time points (`ts`, in years) and its values at
+those points. Subclasses compute the values; `TotalValues` sums
+sequences of either resolution.
+"""
+
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 

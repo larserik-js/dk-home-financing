@@ -1,3 +1,16 @@
+"""Historical price development of Danish homes by area, from Boliga.
+
+Fetches Boliga's history of prices per m² for each of its area codes
+(postal areas and municipalities), for houses (parcel- og rækkehuse) and
+owner-occupied flats (ejerlejligheder), in parallel threads. Each response is
+cached as parquet in the user cache directory for 30 days. For each area
+and property type it computes the total change and the geometric average
+annual change, and writes them, sorted by the average, to
+`outputs/real_estate_returns.csv`.
+
+Run from the repo root: `uv run python scripts/real_estate_returns.py`.
+"""
+
 from concurrent.futures import ThreadPoolExecutor
 import csv
 from functools import cached_property

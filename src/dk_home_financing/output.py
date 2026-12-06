@@ -1,3 +1,5 @@
+"""Paths for the files the research scripts write."""
+
 from pathlib import Path
 
 
