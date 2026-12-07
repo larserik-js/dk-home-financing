@@ -86,7 +86,8 @@ Tests go through the public API, so the public docstrings are the
 specification tests are written from.
 
 1. A module docstring states the module's domain rules and their sources.
-2. Every public module, class and function has a docstring.
+2. Every public module, class and function has a docstring (ruff's `D1`
+   rules, not in tests).
 3. A private helper has a docstring when its logic is not obvious; one
    whose name says it all has none. `__init__` is covered by the class
    docstring.
