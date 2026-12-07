@@ -28,7 +28,7 @@ def test_unaffordable_scenario_exits_with_a_message(
 
 
 def test_dashed_options_set_the_config_fields() -> None:
-    cfg, _ = cli._params_from_cli(["--cash", "123", "--adults", "1"])
+    cfg, _ = cli.params_from_cli(["--cash", "123", "--adults", "1"])
     assert cfg.init_cash == pytest.approx(123.0)
     assert cfg.n_adults == 1
 
@@ -108,7 +108,7 @@ def test_every_config_field_has_its_own_option_names() -> None:
 
 
 def test_short_flags_set_the_common_parameters(tmp_path: Path) -> None:
-    cfg, output_dir = cli._params_from_cli(
+    cfg, output_dir = cli.params_from_cli(
         ["-p", "6e6", "-l", "4.8e6", "-a", "5", "-o", str(tmp_path)]
     )
     assert cfg.home_price == pytest.approx(6e6)
@@ -153,13 +153,13 @@ def test_every_rate_field_is_marked_as_a_fraction() -> None:
 
 
 def test_rates_are_entered_in_percent() -> None:
-    cfg, _ = cli._params_from_cli(["--inflation", "2", "--loan-rate", "4.5"])
+    cfg, _ = cli.params_from_cli(["--inflation", "2", "--loan-rate", "4.5"])
     assert cfg.inflation_rate == pytest.approx(0.02)
     assert cfg.loan_interest_rate == pytest.approx(0.045)
 
 
 def test_options_not_given_keep_the_config_defaults() -> None:
-    cfg, _ = cli._params_from_cli([])
+    cfg, _ = cli.params_from_cli([])
     assert cfg == Config()
 
 

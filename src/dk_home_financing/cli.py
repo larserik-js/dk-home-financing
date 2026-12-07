@@ -89,7 +89,7 @@ def _add_field_option(group: argparse._ArgumentGroup, name: str) -> None:
     )
 
 
-def _params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
+def params_from_cli(argv: list[str] | None = None) -> tuple[Cfg, Path]:
     """Return the scenario and the folder to save the plot in."""
     parser = argparse.ArgumentParser(prog="homefin")
     parser.add_argument(
@@ -165,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
     `argv` defaults to the command line. Return the exit code: 1 if the
     home is not affordable, else 0. Invalid options exit with code 2.
     """
-    cfg, output_dir = _params_from_cli(argv)
+    cfg, output_dir = params_from_cli(argv)
 
     results = scenario.calc_results(cfg)
     if results is None:
