@@ -575,14 +575,21 @@ def _show_loan_to_value(cfg: Config, max_loan: float, cap_loan: bool) -> None:
     hover = {
         "hovertemplate": "Loan-to-value: %{x:.1f} %<br>"
         "Loan: %{customdata[0]:,.0f} DKK<br>"
+        "Down payment: %{customdata[1]:,.0f} DKK<br>"
+        "First monthly payment: %{customdata[2]:,.0f} DKK<br>"
         "Net worth: %{y:,.0f} DKK<br>"
-        "Status: %{customdata[1]}<extra></extra>",
+        "Status: %{customdata[3]}<extra></extra>",
         # Points at the axis ends show whole.
         "cliponaxis": False,
     }
 
     def points(status: Status) -> pd.DataFrame:
         return df[df["status"] == status]
+
+    def customdata(points: pd.DataFrame) -> np.ndarray:
+        """The hover's values, in the order of the hovertemplate."""
+        columns = ["loan_amount", "down_payment", "first_monthly_payment"]
+        return np.column_stack([points[columns], points["status"]])
 
     ok = points(Status.OK)
     shortfall = points(Status.SHORTFALL)
@@ -600,7 +607,7 @@ def _show_loan_to_value(cfg: Config, max_loan: float, cap_loan: bool) -> None:
             go.Scatter(
                 x=ok["loan_to_value_ratio"] * 100,
                 y=ok["final_net_worth"],
-                customdata=np.column_stack([ok["loan_amount"], ok["status"]]),
+                customdata=customdata(ok),
                 mode="markers",
                 marker={"color": _CURVE_COLOR},
                 name="Net worth",
@@ -609,9 +616,7 @@ def _show_loan_to_value(cfg: Config, max_loan: float, cap_loan: bool) -> None:
             go.Scatter(
                 x=shortfall["loan_to_value_ratio"] * 100,
                 y=shortfall["final_net_worth"],
-                customdata=np.column_stack(
-                    [shortfall["loan_amount"], shortfall["status"]]
-                ),
+                customdata=customdata(shortfall),
                 mode="markers",
                 marker={
                     "symbol": "circle-open",

@@ -624,6 +624,23 @@ def test_a_clicked_cell_shows_its_loan_to_value_curve(at: AppTest) -> None:
     np.testing.assert_allclose(_array(star["y"]), [best["final_net_worth"]])
 
 
+def test_the_loan_to_value_hover_shows_the_payments(at: AppTest) -> None:
+    _click(at, 7.0, 5.0)
+    curve = _uncapped_curve(
+        Config(home_price=7e6, home_appreciation_rate=0.05)
+    )
+    ok = curve[curve["status"] == Status.OK]
+    ok_points = _curve(at)["data"][1]
+    customdata = ok_points["customdata"]
+    columns = ["loan_amount", "down_payment", "first_monthly_payment"]
+    np.testing.assert_allclose(
+        [row[:3] for row in customdata], ok[columns].to_numpy()
+    )
+    assert [row[3] for row in customdata] == list(ok["status"])
+    for label in ["Down payment", "First monthly payment"]:
+        assert label in ok_points["hovertemplate"]
+
+
 def test_the_loan_to_value_axis_is_fixed(at: AppTest) -> None:
     _click(at, 7.0, 5.0)
     assert _curve(at)["layout"]["xaxis"]["range"] == [0, 80]
