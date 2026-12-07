@@ -98,7 +98,7 @@ def test_no_shortfall_when_funds_stay_positive() -> None:
 
 def test_first_shortfall_month_is_the_first_negative_month() -> None:
     monthly_funds = np.array([100.0, 5.0, -1.0, 3.0, -2.0])
-    assert scenario._first_shortfall_month(monthly_funds) == 2
+    assert scenario.first_shortfall_month(monthly_funds) == 2
 
 
 # --- Home taxes -------------------------------------------------------------

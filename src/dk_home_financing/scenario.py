@@ -69,7 +69,7 @@ class Results:
         return float(self.total_values.values[-1])
 
 
-def _first_shortfall_month(monthly_funds: FloatArray) -> int | None:
+def first_shortfall_month(monthly_funds: FloatArray) -> int | None:
     """Return the index of the first negative month, or None if none is."""
     shortfall_months = np.flatnonzero(monthly_funds < 0.0)
     if shortfall_months.size == 0:
@@ -140,7 +140,7 @@ def calc_results(cfg: Config) -> Results | None:
         monthly_funds=monthly_funds,
         net_investment_values=net_investment_values,
         total_values=total_values,
-        first_shortfall_month=_first_shortfall_month(monthly_funds.values),
+        first_shortfall_month=first_shortfall_month(monthly_funds.values),
     )
 
     return results
