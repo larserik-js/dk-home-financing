@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from .config import MAX_LOAN_TO_VALUE_RATIO, Config, exceeds_loan_limit
-from .scenario import calc_results
+from .scenario import Results, calc_results
 
 
 class Status(StrEnum):
@@ -31,14 +31,22 @@ class Status(StrEnum):
     ABOVE_LTV_LIMIT = "above_ltv_limit"
 
 
-def final_outcome(cfg: Config) -> tuple[float, Status]:
-    """The final net worth (NaN if the cash does not cover the purchase)."""
+def _outcome(cfg: Config) -> tuple[Results | None, Status]:
+    """The scenario's results (None if the cash does not cover it)."""
     results = calc_results(cfg)
     if results is None:
-        return np.nan, Status.UNAFFORDABLE
+        return None, Status.UNAFFORDABLE
     if results.first_shortfall_month is not None:
-        return results.final_net_worth, Status.SHORTFALL
-    return results.final_net_worth, Status.OK
+        return results, Status.SHORTFALL
+    return results, Status.OK
+
+
+def final_outcome(cfg: Config) -> tuple[float, Status]:
+    """The final net worth (NaN if the cash does not cover the purchase)."""
+    results, status = _outcome(cfg)
+    if results is None:
+        return np.nan, status
+    return results.final_net_worth, status
 
 
 def _grid_outcome(
