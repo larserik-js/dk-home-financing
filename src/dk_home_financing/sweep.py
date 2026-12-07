@@ -123,7 +123,9 @@ def loan_to_value_curve(
     is the ratio times the home price and replaces `base.loan_amount`,
     which plays no part. `step` must be positive. Returns one row per
     ratio, in increasing order, with the columns loan_to_value_ratio,
-    loan_amount, final_net_worth and status.
+    loan_amount, final_net_worth, status, down_payment and
+    first_monthly_payment. The net worth and both payments are NaN if the
+    cash does not cover the purchase.
     """
     base_fields = base.model_dump()
     max_ratio = max_loan_to_value_ratio(base.home_price, max_loan)
@@ -134,15 +136,20 @@ def loan_to_value_curve(
     for ratio in ratios:
         loan = float(ratio) * base.home_price
         cfg = Config.model_validate(base_fields | {"loan_amount": loan})
-        value, status = final_outcome(cfg)
-        rows.append(
-            {
-                "loan_to_value_ratio": float(ratio),
-                "loan_amount": loan,
-                "final_net_worth": value,
-                "status": status,
-            }
-        )
+        results, status = _outcome(cfg)
+        row = {
+            "loan_to_value_ratio": float(ratio),
+            "loan_amount": loan,
+            "final_net_worth": np.nan,
+            "status": status,
+            "down_payment": np.nan,
+            "first_monthly_payment": np.nan,
+        }
+        if results is not None:
+            row["final_net_worth"] = results.final_net_worth
+            row["down_payment"] = results.realkredit_loan.down_payment
+            row["first_monthly_payment"] = results.first_monthly_payment
+        rows.append(row)
     return pd.DataFrame(rows)
 
 
