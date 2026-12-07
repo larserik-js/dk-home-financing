@@ -9,7 +9,7 @@ class OutputManager:
     A relative `base_dir` is taken from the working directory.
     """
 
-    def __init__(self, base_dir: str):
+    def __init__(self, base_dir: str) -> None:
         self._base_dir = Path(base_dir)
 
     def _prepare(self, path: Path) -> Path:
