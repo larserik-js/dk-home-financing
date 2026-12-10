@@ -17,6 +17,9 @@ def _bracket_taxes(taxable_values: np.ndarray) -> np.ndarray:
     )
 
 
+# calc_bracket_taxes
+
+
 def test_values_below_cutoff_are_taxed_at_low_rate() -> None:
     taxes = _bracket_taxes(np.array([50.0]))
     assert taxes[0] == pytest.approx(LOW_RATE * 50.0)
@@ -37,6 +40,13 @@ def test_zero_value_gives_zero_tax() -> None:
     assert taxes[0] == pytest.approx(0.0)
 
 
+def test_negative_value_gives_negative_tax_at_low_rate() -> None:
+    # Docstring: "A negative value gives a negative tax at `low_rate`",
+    # even when its size exceeds the cutoff: 0.2 * -150 = -30.
+    taxes = _bracket_taxes(np.array([-150.0]))
+    assert taxes[0] == pytest.approx(LOW_RATE * -150.0)
+
+
 def test_taxes_are_calculated_per_element() -> None:
     taxes = _bracket_taxes(np.array([0.0, 50.0, CUTOFF, 150.0]))
     expected = np.array(
@@ -45,11 +55,51 @@ def test_taxes_are_calculated_per_element() -> None:
     np.testing.assert_allclose(taxes, expected)
 
 
+def test_empty_values_give_empty_taxes() -> None:
+    taxes = _bracket_taxes(np.array([], dtype=np.float64))
+    assert taxes.shape == (0,)
+
+
+def test_each_value_is_taxed_with_its_own_cutoff() -> None:
+    # The same value 150 against cutoffs 100, 150 and 200:
+    # 0.2*100 + 0.5*50 = 45; 0.2*150 = 30; 0.2*150 = 30.
+    taxes = tax.calc_bracket_taxes(
+        cutoff=np.array([100.0, 150.0, 200.0]),
+        low_rate=LOW_RATE,
+        high_rate=HIGH_RATE,
+        taxable_values=np.array([150.0, 150.0, 150.0]),
+    )
+    np.testing.assert_allclose(taxes, [45.0, 30.0, 30.0])
+
+
 def test_tax_is_continuous_at_cutoff() -> None:
     just_below, just_above = _bracket_taxes(
         np.array([CUTOFF - 1e-9, CUTOFF + 1e-9])
     )
     assert just_above == pytest.approx(just_below)
+
+
+# Interest deduction figures (PSL § 11, cited in the module)
+
+
+def test_interest_deduction_cutoff_is_50_000_per_person() -> None:
+    # PSL § 11: the 8-point reduction applies to the first 50,000 DKK of
+    # negative net capital income per person; the amount is not indexed.
+    assert tax.INTEREST_DEDUCTION_CUTOFF == pytest.approx(50_000)
+
+
+def test_interest_deduction_is_8_points_higher_below_cutoff() -> None:
+    # Below the cutoff: kommuneskat + 8 points; above: kommuneskat only.
+    difference = (
+        tax.INTEREST_DEDUCTION_RATE_BELOW_CUTOFF
+        - tax.INTEREST_DEDUCTION_RATE_ABOVE_CUTOFF
+    )
+    assert difference == pytest.approx(0.08)
+
+
+# Figures without a cited source in the module. Kept until the sources are
+# cited (ROADMAP.md, Tax data); then replaced by tests against the cited
+# values.
 
 
 def test_equity_tax_with_real_rates() -> None:
