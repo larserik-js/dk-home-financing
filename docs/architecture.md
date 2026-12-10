@@ -93,3 +93,13 @@ specification tests are written from.
    docstring.
 4. A private helper that needs its own tests is made public, in its module
    or another, or else documented.
+
+### Tests
+- Tests are written from the specifications above, not from the code,
+  and follow the user-visible behavior they state.
+- Spec coverage is the goal: every behavior a public specification states
+  has at least one test.
+- Branch coverage is measured (`uv run pytest --cov`, configured in
+  `pyproject.toml`) to check the spec coverage. An uncovered line points
+  to a missing specification or to unused code; it is not a reason to
+  write a test against the code.

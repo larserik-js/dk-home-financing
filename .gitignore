@@ -8,3 +8,7 @@ outputs/
 
 # Plots that homefin saves in the current folder
 *.pdf
+
+# Coverage data and reports
+.coverage
+htmlcov/

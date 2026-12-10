@@ -21,6 +21,9 @@ from dk_home_financing.sweep import (
 from dk_home_financing.fields import field_choices, is_fraction
 
 APP_PATH = Path(__file__).parents[1] / "streamlit_app.py"
+# Seconds per script run. Streamlit's default of 3 s is too short when
+# coverage traces the run.
+APP_TIMEOUT = 30
 
 
 # The heatmap sets these per cell.
@@ -29,7 +32,7 @@ NOT_IN_SIDEBAR = {"home_price", "home_appreciation_rate"}
 
 @pytest.fixture
 def at() -> AppTest:
-    return AppTest.from_file(str(APP_PATH)).run()
+    return AppTest.from_file(str(APP_PATH), default_timeout=APP_TIMEOUT).run()
 
 
 def _errors(at: AppTest) -> list[str]:
@@ -413,7 +416,9 @@ def test_the_heatmap_calculates_only_new_cells(
     new_cells: int,
 ) -> None:
     st.cache_data.clear()
-    at = AppTest.from_file(str(APP_PATH)).run()  # Rates 2-8 %.
+    at = AppTest.from_file(
+        str(APP_PATH), default_timeout=APP_TIMEOUT
+    ).run()  # Rates 2-8 %.
     calls = []
 
     def counting_grid(*args: Any, **kwargs: Any) -> pd.DataFrame:
