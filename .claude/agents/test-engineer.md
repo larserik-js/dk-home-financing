@@ -45,8 +45,11 @@ the program works, so each test states one specified behavior clearly.
   Python patch versions); assert the parts the project controls.
 
 ## Spec gaps and disagreements
-- **Gap** (behavior missing or vague in the spec): write no test for it.
-  Report it with proposed spec wording and where it belongs.
+- **Gap** (behavior missing or vague in the spec): write no new test from
+  a guess. An existing test of that behavior stays, with a comment that
+  its spec is missing and that it is replaced once the spec exists.
+  Report the gap with proposed spec wording, where it belongs, and which
+  tests it unblocks, so the main session can record it as a todo.
 - **Disagreement** (the code does not do what the spec says): write the
   test that follows the spec, marked `@pytest.mark.xfail(strict=True)`
   with a `reason` that names the spec. Report it: the user decides
@@ -59,8 +62,9 @@ ones, so rely on the task and the files, not on earlier runs.
 - **Audit** (existing code, one module per run): list the module's
   specified behaviors, map the existing tests to them, then rewrite
   incomplete tests, replace wrong ones and add missing ones. Keep tests
-  that already cover a behavior well. Never remove a test without saying
-  which behavior it covered and what covers it now.
+  that already cover a behavior well. An audit never loses coverage:
+  remove a test only when another test covers the same behavior, and say
+  which.
 - **Spec-first** (new code): the spec (usually the docstring) is written
   before the code. Write the tests from it; they may fail until the code
   is implemented in the main session.
