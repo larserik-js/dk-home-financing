@@ -80,6 +80,12 @@ ones, so rely on the task and the files, not on earlier runs.
 ## Checks
 Run them and report the results as they are, failures included:
 - `uv run pytest <your test module>`
+- In audit mode, branch coverage of the module by its own tests, e.g.
+  `uv run pytest tests/test_tax.py --cov=dk_home_financing.tax
+  --cov-report=term-missing`. List the uncovered lines in the report as
+  possible spec gaps or unused code (`docs/architecture.md`, Tests).
+  Never write a test only to cover a line, and never take an expected
+  value from an uncovered line.
 - `uv run ruff check .`
 - `uv run ruff format --check .`
 - `uv run mypy`
@@ -89,7 +95,8 @@ Run them and report the results as they are, failures included:
    covers; for removals and replacements, why.
 2. Strict-xfail tests and the disagreement each shows.
 3. Spec gaps, with proposed wording and location.
-4. Check results.
+4. Check results, with the module's branch coverage and uncovered lines
+   in audit mode.
 5. A suggested commit split, following the user's rules: a strict-xfail
    test is committed before its fix; test-only rewrites are separate from
    code changes; new code goes with its tests.
