@@ -29,6 +29,9 @@ modeling principles, and where specifications and docstrings go.
 ## Working preferences
 
 - Write one test module at a time, then stop for review.
+- Tests are written by the `test-engineer` subagent
+  (`.claude/agents/test-engineer.md`): audit mode for existing modules,
+  spec-first mode for new code.
 - When asked to "suggest", "propose" or "show", describe the change without
   editing files.
 
