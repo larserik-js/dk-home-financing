@@ -8,9 +8,18 @@ GROWTH_RATE = 0.03
 N_YEARS = 5
 
 
+# index_amounts
+
+
 def test_returns_one_amount_per_year() -> None:
     amounts = index_amounts(BASE_AMOUNT, GROWTH_RATE, N_YEARS)
     assert amounts.shape == (N_YEARS,)
+
+
+def test_zero_years_give_no_amounts() -> None:
+    # Docstring: "years 0 to n_years - 1", an empty range for n_years = 0.
+    amounts = index_amounts(BASE_AMOUNT, GROWTH_RATE, 0)
+    assert amounts.shape == (0,)
 
 
 def test_first_year_is_the_base_amount() -> None:
@@ -18,9 +27,12 @@ def test_first_year_is_the_base_amount() -> None:
     assert amounts[0] == pytest.approx(BASE_AMOUNT)
 
 
-def test_amounts_compound_yearly() -> None:
+def test_each_year_grows_by_the_effective_annual_rate() -> None:
+    # 1000 * 1.03 ** k for k = 0..4. An effective annual rate gives 1030
+    # after one year, not the continuous 1000 * exp(0.03) = 1030.45.
     amounts = index_amounts(BASE_AMOUNT, GROWTH_RATE, N_YEARS)
-    assert amounts[2] == pytest.approx(BASE_AMOUNT * 1.03 * 1.03)
+    expected = [1000.0, 1030.0, 1060.9, 1092.727, 1125.50881]
+    np.testing.assert_allclose(amounts, expected)
 
 
 def test_zero_growth_keeps_the_amount_fixed() -> None:
@@ -28,6 +40,7 @@ def test_zero_growth_keeps_the_amount_fixed() -> None:
     np.testing.assert_allclose(amounts, BASE_AMOUNT)
 
 
-def test_negative_growth_shrinks_the_amount() -> None:
+def test_negative_growth_shrinks_the_amount_each_year() -> None:
+    # 1000 * 0.9 ** k for k = 0..4.
     amounts = index_amounts(BASE_AMOUNT, -0.10, N_YEARS)
-    assert amounts[1] == pytest.approx(900.0)
+    np.testing.assert_allclose(amounts, [1000.0, 900.0, 810.0, 729.0, 656.1])
