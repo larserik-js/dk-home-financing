@@ -87,7 +87,7 @@ def error_message(error: ErrorDetails) -> str:
         return message
     name = str(error["loc"][0])
     ctx = error.get("ctx", {})
-    if is_fraction(name):
+    if name in Config.model_fields and is_fraction(name):
         # Pydantic states the limit as a fraction; show it in percent.
         for key, words in _LIMIT_WORDS.items():
             if key in ctx:

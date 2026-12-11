@@ -155,13 +155,6 @@ def test_error_message_of_a_model_validator_names_the_fields() -> None:
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=KeyError,
-    reason="error_message docstring: 'A validation error's message'; "
-    "Config's error for an unknown field (Config docstring) raises "
-    "KeyError instead",
-)
 def test_error_message_keeps_the_error_of_an_unknown_field() -> None:
     error = _only_error(unknown_field=1)
     assert fields.error_message(error) == error["msg"]
