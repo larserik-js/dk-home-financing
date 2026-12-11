@@ -1,3 +1,15 @@
+# Tests of the research script scripts/real_estate_returns.py.
+#
+# The script's only public function is main(), which fetches about 36,000
+# Boliga pages; the format of those pages is not specified, so main() is
+# not tested through a faked network. The tests below call the private
+# helper _save_table directly: a finding under architecture.md,
+# Docstrings rule 4, to be resolved by the planned market_data.py rework.
+#
+# Spec missing: the module docstring names the output file and its sort
+# key, but not the CSV's columns. The tests below assert the current
+# columns and are replaced once the spec states them.
+
 import csv
 from pathlib import Path
 
