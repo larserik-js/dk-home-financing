@@ -75,7 +75,14 @@ def price_appreciation_grid(
                 "status": status,
             }
         )
-    return pd.DataFrame(rows)
+    # The columns are named so that an empty grid keeps them.
+    columns = [
+        "home_price",
+        "home_appreciation_rate",
+        "final_net_worth",
+        "status",
+    ]
+    return pd.DataFrame(rows, columns=columns)
 
 
 def max_loan_to_value_ratio(cfg: Config) -> float:
@@ -158,4 +165,12 @@ def best_ratio_grid(
                 "status": status,
             }
         )
-    return pd.DataFrame(rows)
+    # The columns are named so that an empty grid keeps them.
+    columns = [
+        "home_price",
+        "home_appreciation_rate",
+        "best_loan_to_value_ratio",
+        "final_net_worth",
+        "status",
+    ]
+    return pd.DataFrame(rows, columns=columns)

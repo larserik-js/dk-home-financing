@@ -126,12 +126,6 @@ def test_grid_rows_vary_the_rate_fastest() -> None:
     assert pairs == [(p, r) for p in prices for r in rates]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="price_appreciation_grid docstring: the table has the columns"
-    " home_price, home_appreciation_rate, final_net_worth and status, but"
-    " an empty grid has no columns",
-)
 def test_grid_of_no_prices_is_an_empty_table_with_the_columns() -> None:
     df = price_appreciation_grid(Config(), [], [0.05])
     assert len(df) == 0
@@ -291,12 +285,6 @@ def test_best_ratio_grid_has_one_row_per_price_and_rate() -> None:
     assert sorted(pairs) == sorted((p, r) for p in prices for r in rates)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="best_ratio_grid docstring: the table has the columns"
-    " home_price, home_appreciation_rate, best_loan_to_value_ratio,"
-    " final_net_worth and status, but an empty grid has no columns",
-)
 def test_best_ratio_grid_of_no_prices_is_an_empty_table_with_the_columns() -> (
     None
 ):
