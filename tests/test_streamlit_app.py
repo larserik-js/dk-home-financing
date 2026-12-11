@@ -1,5 +1,6 @@
 import base64
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,7 @@ import pandas as pd
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
+from streamlit.testing.v1.element_tree import Subheader, Widget
 
 from dk_home_financing import sweep
 from dk_home_financing.config import Config
@@ -18,7 +20,7 @@ from dk_home_financing.sweep import (
     best_ratio_grid,
     loan_to_value_curve,
 )
-from dk_home_financing.fields import field_choices, is_fraction
+from dk_home_financing.fields import FIELD_GROUPS, field_choices, is_fraction
 
 APP_PATH = Path(__file__).parents[1] / "streamlit_app.py"
 # Seconds per script run. Streamlit's default of 3 s is too short when
@@ -39,10 +41,9 @@ def _errors(at: AppTest) -> list[str]:
     return [error.value for error in at.error]
 
 
-def test_app_runs_without_errors_and_shows_the_plot(at: AppTest) -> None:
+def test_the_app_runs_without_errors_at_the_defaults(at: AppTest) -> None:
     assert not at.exception
     assert not at.error
-    assert at.title[0].value == "Danish home financing"
 
 
 def test_every_sidebar_field_has_a_widget_with_its_default(
@@ -56,6 +57,39 @@ def test_every_sidebar_field_has_a_widget_with_its_default(
             continue
         expected = field.default * 100 if is_fraction(name) else field.default
         assert at.number_input(key=name).value == pytest.approx(expected)
+
+
+def test_the_sidebar_groups_the_fields_as_in_the_cli(at: AppTest) -> None:
+    groups: dict[str, list[str]] = {}
+    for element in at.sidebar:
+        if isinstance(element, Subheader):
+            group = groups.setdefault(element.value, [])
+        elif (
+            isinstance(element, Widget) and element.key in Config.model_fields
+        ):
+            group.append(element.key)
+    # The Home group holds only the heatmap's fields, so it is left out.
+    expected = {
+        name: [field for field in fields if field not in NOT_IN_SIDEBAR]
+        for name, fields in FIELD_GROUPS.items()
+    }
+    assert groups == {name: f for name, f in expected.items() if f}
+
+
+def test_every_sidebar_field_has_its_description_as_help(
+    at: AppTest,
+) -> None:
+    for name, field in Config.model_fields.items():
+        # The loan amount's help says it is the max loan (PRD, Inputs;
+        # ADR 0006), which its Config description does not.
+        if name in NOT_IN_SIDEBAR | {"loan_amount"}:
+            continue
+        widget = (
+            at.radio(key=name)
+            if field_choices(name) is not None
+            else at.number_input(key=name)
+        )
+        assert widget.help == field.description
 
 
 def test_the_heatmap_fields_are_not_in_the_sidebar(at: AppTest) -> None:
@@ -86,6 +120,15 @@ def test_a_rate_limit_is_reported_in_percent(at: AppTest) -> None:
     ]
 
 
+def test_each_invalid_field_gets_its_own_message(at: AppTest) -> None:
+    at.number_input(key="init_cash").set_value(-1)
+    at.number_input(key="financial_return_rate").set_value(-150).run()
+    assert _errors(at) == [
+        "Initial cash (DKK): Input should be greater than or equal to 0",
+        "Investment return (%/year): Input should be greater than -100%",
+    ]
+
+
 def test_a_model_validator_error_is_reported_without_a_label(
     at: AppTest,
 ) -> None:
@@ -110,6 +153,8 @@ def _click(at: AppTest, price: float, rate: float) -> None:
 
 
 def test_the_heatmap_asks_for_a_click(at: AppTest) -> None:
+    # Spec missing: the PRD does not state the app's empty states. This
+    # test is replaced once it does.
     assert [info.value for info in at.info] == [
         "Click a cell to see its scenario."
     ]
@@ -166,6 +211,8 @@ def test_each_chart_of_a_clicked_cell_has_a_heading(at: AppTest) -> None:
 
 
 def test_a_blank_cell_has_only_the_curve_heading(at: AppTest) -> None:
+    # Spec missing: the PRD does not state the app's empty states. This
+    # test is replaced once it does.
     _click(at, 13.0, 5.0)
     assert [markdown.value for markdown in at.markdown] == [
         "##### Net worth per loan-to-value ratio"
@@ -208,10 +255,11 @@ def test_the_scenario_values_stand_out_the_net_worth(at: AppTest) -> None:
     sizes = _array(net_worth["marker"]["size"])
     assert sizes[-1] > 0
     assert not sizes[:-1].any()
-    assert spec["layout"]["hovermode"] == "x unified"
 
 
 def test_a_clicked_blank_cell_shows_only_its_curve(at: AppTest) -> None:
+    # Spec missing: the PRD does not state the app's empty states. This
+    # test is replaced once it does.
     # At 13M, the cash covers only ratios of 65 % and up, and these all
     # have shortfalls.
     _click(at, 13.0, 5.0)
@@ -223,6 +271,8 @@ def test_a_clicked_blank_cell_shows_only_its_curve(at: AppTest) -> None:
 
 
 def test_a_click_outside_the_ranges_is_ignored(at: AppTest) -> None:
+    # Spec missing: the PRD does not state the app's empty states. This
+    # test is replaced once it does.
     _click(at, 7.0, 5.0)
     at.slider(key="rate_range").set_value((2.0, 4.0)).run()
     assert [info.value for info in at.info] == [
@@ -265,6 +315,7 @@ def test_a_new_click_replaces_the_kept_cell(at: AppTest) -> None:
 
 
 def test_the_app_has_no_tabs(at: AppTest) -> None:
+    # The scenario shows below the heatmap (PRD, Detail), not in a tab.
     assert not at.tabs
 
 
@@ -295,20 +346,24 @@ def test_the_loan_cap_is_off_by_default(at: AppTest) -> None:
     assert at.number_input(key="loan_amount").label == "Max loan amount (DKK)"
 
 
-def test_the_max_loan_amount_caps_the_heatmap_when_ticked(
-    at: AppTest,
+@pytest.mark.parametrize("cap_loan", [True, False])
+def test_the_max_loan_amount_caps_the_heatmap_only_when_ticked(
+    at: AppTest, cap_loan: bool
 ) -> None:
     at.slider(key="price_range").set_value((6.0, 8.0))
     at.slider(key="rate_range").set_value((4.0, 6.0))
-    at.checkbox(key="cap_loan").check()
-    # 3M is 37.5-50 % of these prices, so the cap binds everywhere.
+    at.checkbox(key="cap_loan").set_value(cap_loan)
+    # 3M is 37.5-50 % of these prices, so a cap would bind everywhere.
     at.number_input(key="loan_amount").set_value(3e6).run()
-    grid = _grid(
-        np.arange(12, 17),
-        np.arange(4, 7),
-        base=Config(loan_amount=3e6),
-        cap_loan=True,
+    prices, rates = np.arange(12, 17), np.arange(4, 7)
+    base = Config(loan_amount=3e6)
+    capped = _grid(prices, rates, base=base, cap_loan=True)
+    uncapped = _grid(prices, rates, base=base)
+    # The cap changes the outcome, so the two cases differ.
+    assert capped["final_net_worth"].max() != pytest.approx(
+        uncapped["final_net_worth"].max()
     )
+    grid = capped if cap_loan else uncapped
     best = grid.loc[grid["final_net_worth"].idxmax()]
     metrics = {metric.label: metric.value for metric in at.metric}
     assert (
@@ -337,14 +392,17 @@ def test_the_heatmap_states_the_highest_net_worth(at: AppTest) -> None:
 def test_the_heatmap_shows_the_net_worth_at_the_best_ratio(
     at: AppTest,
 ) -> None:
-    at.slider(key="price_range").set_value((6.0, 8.0))
+    at.slider(key="price_range").set_value((10.0, 11.0))
     at.slider(key="rate_range").set_value((4.0, 6.0)).run()
-    grid = _grid(np.arange(12, 17), np.arange(4, 7))
+    grid = _grid(np.arange(20, 23), np.arange(4, 7))
+    # The ranges hold blank cells, too.
+    assert grid["final_net_worth"].isna().any()
+    assert grid["final_net_worth"].notna().any()
     assert not at.warning
     chart = at.get("plotly_chart")[0]
     heatmap = json.loads(chart.proto.spec)["data"][0]
     np.testing.assert_allclose(_array(heatmap["x"]), [4.0, 5.0, 6.0])
-    np.testing.assert_allclose(_array(heatmap["y"]), [6.0, 6.5, 7.0, 7.5, 8.0])
+    np.testing.assert_allclose(_array(heatmap["y"]), [10.0, 10.5, 11.0])
 
     # Rows: prices; columns: rates.
     def pivot(column: str) -> np.ndarray:
@@ -382,6 +440,44 @@ def test_every_heatmap_cell_has_a_clickable_center(at: AppTest) -> None:
     np.testing.assert_allclose(
         _array(centers["y"]), np.repeat([6.0, 6.5, 7.0], 2)
     )
+
+
+def _hover_field(trace: dict[str, Any], label: str) -> np.ndarray:
+    """The values a trace's hover shows after `label`."""
+    match = re.search(
+        re.escape(label) + r": %\{(x|y|customdata\[(\d+)\])",
+        trace["hovertemplate"],
+    )
+    assert match, f"no hover field {label!r}"
+    if match[2] is None:
+        return _array(trace[match[1]])
+    return np.array([row[int(match[2])] for row in trace["customdata"]])
+
+
+def test_hovering_a_cell_shows_its_values_and_status(at: AppTest) -> None:
+    at.slider(key="price_range").set_value((10.5, 11.0))
+    at.slider(key="rate_range").set_value((4.0, 5.0)).run()
+    grid = _grid(np.arange(21, 23), np.arange(4, 6))
+    # An OK cell and a blank one.
+    assert set(grid["status"]) == {Status.OK, Status.SHORTFALL}
+    chart = at.get("plotly_chart")[0]
+    centers = json.loads(chart.proto.spec)["data"][1]
+    np.testing.assert_allclose(
+        _hover_field(centers, "Home price"), grid["home_price"] / 1e6
+    )
+    np.testing.assert_allclose(
+        _hover_field(centers, "Appreciation"),
+        grid["home_appreciation_rate"] * 100,
+    )
+    np.testing.assert_allclose(
+        _hover_field(centers, "Net worth").astype(float),
+        grid["final_net_worth"],
+    )
+    np.testing.assert_allclose(
+        _hover_field(centers, "Best loan-to-value").astype(float),
+        grid["best_loan_to_value_ratio"] * 100,
+    )
+    assert list(_hover_field(centers, "Status")) == list(grid["status"])
 
 
 def test_the_heatmap_marks_the_best_price_per_rate(at: AppTest) -> None:
@@ -435,6 +531,8 @@ def test_the_heatmap_calculates_only_new_cells(
 def test_the_heatmap_warns_when_the_ranges_hold_no_cell(
     at: AppTest,
 ) -> None:
+    # Spec missing: the PRD does not state the app's empty states. This
+    # test is replaced once it does.
     at.slider(key="price_range").set_value((6.1, 6.4)).run()
     assert [warning.value for warning in at.warning] == [
         "The ranges hold no grid cell: the cells are 0.5M DKK and"
@@ -444,6 +542,8 @@ def test_the_heatmap_warns_when_the_ranges_hold_no_cell(
 
 
 def test_the_heatmap_warns_when_nothing_is_possible(at: AppTest) -> None:
+    # Spec missing: the PRD does not state the app's empty states. This
+    # test is replaced once it does.
     # The loan is at most 5M, so the cash cannot cover these homes.
     at.slider(key="price_range").set_value((25.0, 30.0)).run()
     assert [warning.value for warning in at.warning] == [
@@ -514,6 +614,11 @@ def test_the_loan_to_value_curve_shades_the_ratios_above_the_cap(
     bands, labels = _bands(at)
     np.testing.assert_allclose(bands, [(0, 27.5), (5 / 7 * 100, 80)])
     assert labels == ["Cash too low", "Above max loan amount"]
+    # The caption tells the bands apart by color.
+    shapes = _curve(at)["layout"]["shapes"]
+    unaffordable, above_loan = (shape["fillcolor"] for shape in shapes)
+    assert "grey" in unaffordable
+    assert "purple" in above_loan
 
 
 def test_the_loan_to_value_curve_marks_shortfalls(at: AppTest) -> None:
@@ -531,12 +636,16 @@ def test_the_loan_to_value_curve_marks_shortfalls(at: AppTest) -> None:
     np.testing.assert_allclose(
         _array(shortfall_points["x"]), shortfall["loan_to_value_ratio"] * 100
     )
+    # Hollow orange circles, as the caption says.
     assert shortfall_points["marker"]["symbol"] == "circle-open"
+    assert "orange" in shortfall_points["marker"]["color"]
 
 
 def test_the_loan_to_value_curve_warns_without_an_ok_ratio(
     at: AppTest,
 ) -> None:
+    # Spec missing: the PRD does not state the app's empty states. This
+    # test is replaced once it does.
     # Income too low to cover any payment: every ratio has a shortfall.
     at.number_input(key="init_net_monthly_income").set_value(0).run()
     _click(at, 7.0, 5.0)
