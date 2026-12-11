@@ -46,15 +46,9 @@ def test_annuity_payment_applies_elementwise_to_principal_arrays() -> None:
     np.testing.assert_allclose(payments, [599.55, 1199.10], atol=0.01)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "annuity_payment docstring: the fixed payment that repays the"
-        " principal over n_months is principal / n_months at a 0 % rate,"
-        " which Config.loan_interest_rate (ge=0) allows"
-    ),
-)
 def test_annuity_payment_at_zero_rate_splits_the_principal_evenly() -> None:
+    # Config.loan_interest_rate allows 0 %; without interest the fixed
+    # payment that repays 1200 over 12 months is 1200 / 12 = 100.
     payment = annuity_payment(1200.0, 0.0, 12)
     assert payment == pytest.approx(100.0)
 

@@ -5,6 +5,7 @@ interest-only period only interest is paid; afterwards a fixed monthly
 payment repays the principal over the remaining months.
 """
 
+import math
 from functools import cached_property
 from typing import TypedDict
 
@@ -26,6 +27,9 @@ def annuity_payment[T: (float, FloatArray)](
     principal: T, monthly_rate: float, n_months: int
 ) -> T:
     """Fixed monthly payment that repays principal over n_months."""
+    # At a 0 % rate the annuity formula is 0/0; its limit is an even split.
+    if math.isclose(monthly_rate, 0.0, abs_tol=1e-12):
+        return principal / n_months
     growth = (1 + monthly_rate) ** n_months
     return principal * (monthly_rate * growth / (growth - 1))
 

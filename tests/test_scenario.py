@@ -415,13 +415,10 @@ def test_final_net_worth_is_final_home_value_plus_all_funds() -> None:
     assert results.final_net_worth == pytest.approx(expected)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="scenario module docstring: the net worth is the home value plus"
-    " the investments minus the remaining loan, so a zero loan has no"
-    " payments at any rate; at a 0 % rate the values are NaN (recorded)",
-)
 def test_a_zero_loan_gives_the_same_results_at_any_loan_rate() -> None:
+    # Module docstring: the net worth is the home value plus the
+    # investments minus the remaining loan, so a zero loan has no payments
+    # at any rate, 0 % included.
     cfg = Config(n_years=2, loan_amount=0.0, init_cash=1.2e7)
     at_zero = _results(cfg.model_copy(update={"loan_interest_rate": 0.0}))
     at_four = _results(cfg.model_copy(update={"loan_interest_rate": 0.04}))
