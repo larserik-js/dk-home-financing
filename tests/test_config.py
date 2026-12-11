@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from dk_home_financing.config import Config
+from dk_home_financing.config import FRACTION, Config
 
 # Rate fields: every Config field whose name ends in "_rate" (the
 # architecture's "rate fields", marked with FRACTION).
@@ -57,6 +57,14 @@ def test_rate_descriptions_state_effective_or_nominal_convention() -> None:
             else "effective annual"
         )
         assert expected in description, name
+
+
+def test_every_rate_field_is_marked_as_a_fraction() -> None:
+    # Architecture, Inputs: "Rate fields carry json_schema_extra=FRACTION";
+    # no other field carries it.
+    for name, field in Config.model_fields.items():
+        is_rate = name in RATE_FIELDS
+        assert (field.json_schema_extra == FRACTION) == is_rate, name
 
 
 # --- Limits of single fields ------------------------------------------------
