@@ -69,7 +69,15 @@ ignore_missing_imports = true
 pythonpath = ["scripts"]
 
 [tool.coverage.run]
-# Branch coverage of the library, the app and the research scripts.
+# Branch coverage of the library and the app. The research scripts are
+# omitted until they become library modules: their low coverage would
+# hide a drop in the library.
 branch = true
 source = ["."]
-omit = ["tests/*", ".venv/*"]
+omit = ["tests/*", ".venv/*", "scripts/*"]
+
+[tool.coverage.report]
+exclude_also = ["@abstractmethod"]
+# The measured level; raise it as coverage grows, never lower it.
+fail_under = 98.8
+precision = 1
