@@ -3,6 +3,10 @@
 The loan rate is nominal, compounded monthly (ADR 0001). During an
 interest-only period only interest is paid; afterwards a fixed monthly
 payment repays the principal over the remaining months.
+
+Each payment is made at the end of its month, and its interest is the
+monthly rate on the debt at the start of that month. Amounts are not
+rounded.
 """
 
 import math
