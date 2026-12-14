@@ -69,6 +69,12 @@ def test_a_share_above_80_percent_carries_no_bidrag(
     assert bidrag == pytest.approx(bidrag_at_80 * 0.8 / loan_to_value_ratio)
 
 
+def test_a_zero_loan_has_no_bidrag() -> None:
+    # RealkreditLoan docstring: "A zero loan has no bidrag."
+    loan = RealkreditLoan(0.0, HOME_PRICE, NOMINAL_RATE)
+    assert loan.interest_rate_with_bidrag == pytest.approx(NOMINAL_RATE)
+
+
 # RealkreditLoan: fees
 
 
@@ -92,17 +98,10 @@ def test_fees_of_a_zero_loan_amount_are_zero() -> None:
     assert RealkreditLoanFees(0.0).tot_fees == pytest.approx(0.0)
 
 
-# Behaviors and figures without a public spec. The bidrag of a zero loan
-# is unspecified (a weighted average over no loan), and the figures below
-# (bidrag brackets and rates, kurstab, kursskæring and the fees) live only
-# in private constants, mostly without a cited source. Kept until the spec
-# exists (ROADMAP.md); then replaced by tests against the specified
-# values.
-
-
-def test_a_zero_loan_has_no_bidrag() -> None:
-    loan = RealkreditLoan(0.0, HOME_PRICE, NOMINAL_RATE)
-    assert loan.interest_rate_with_bidrag == pytest.approx(NOMINAL_RATE)
+# Figures without a public spec. The figures below (bidrag brackets and
+# rates, kurstab, kursskæring and the fees) live only in private
+# constants, mostly without a cited source. Kept until the spec exists
+# (ROADMAP.md); then replaced by tests against the specified values.
 
 
 @pytest.mark.parametrize(

@@ -89,7 +89,7 @@ class RealkreditLoan:
 
     Bidrag is the average of the bracket rates, weighted by the share of
     the loan in each loan-to-value bracket; a share above 80 % carries
-    no bidrag.
+    no bidrag. A zero loan has no bidrag.
     """
 
     def __init__(
