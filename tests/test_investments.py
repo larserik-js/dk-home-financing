@@ -65,6 +65,15 @@ def test_values_are_monthly_from_year_0() -> None:
     assert len(net_values.values) == 25
 
 
+@pytest.mark.parametrize("length", [12 * 2, 12 * 2 + 2])
+def test_monthly_funds_of_another_length_than_time_points_raise(
+    length: int,
+) -> None:
+    # Two years have 12 * 2 + 1 = 25 time points; 24 and 26 are rejected.
+    with pytest.raises(ValueError, match="Length of monthly_funds"):
+        NetFinancialValues(2, 0.07, np.zeros(length), 0.0)
+
+
 def test_value_at_start_is_the_cash_left_at_start() -> None:
     net_values = _one_time_investment(n_years=1, amount=123_456.0)
     assert net_values.values[0] == pytest.approx(123_456.0)
@@ -115,6 +124,15 @@ def test_financial_return_rate_is_an_effective_annual_rate(
 # --- Equity tax -------------------------------------------------------------
 
 
+def test_taxes_have_one_value_per_time_point_and_none_at_start() -> None:
+    # taxes: one value per time point (2 years: 25), 0 at index 0, even
+    # though the start value is large and later months are taxed.
+    net_values = _one_time_investment(n_years=2, amount=1e6)
+    assert len(net_values.taxes) == 12 * 2 + 1
+    assert net_values.taxes[0] == pytest.approx(0.0)
+    assert np.all(net_values.taxes[1:] > 0.0)
+
+
 def test_tax_below_cutoff_is_withheld_monthly_and_stops_compounding() -> None:
     # 100,000 at 1 % a month gains about 12,500 in year 1 and 13,600 in
     # year 2, below the cutoff. Withholding 27 % of each month's gain
@@ -153,9 +171,11 @@ def test_two_adults_double_the_cutoff() -> None:
 
 
 def test_cutoff_grows_yearly_from_the_base_in_the_first_year() -> None:
-    # indexation: year 0 is the first simulated year. At 3 % a year, the
-    # cutoff is 79,400 in year 1 and 79,400 * 1.03 = 81,782 in year 2;
-    # both years' gains (about 100,000) are above it.
+    # NetFinancialValues: "The cutoff is per adult, at its base value in
+    # year 1 and indexed by `equity_tax_cutoff_growth_rate` once a year
+    # after that." indexation: year 0 is the first simulated year. At 3 %
+    # a year, the cutoff is 79,400 in year 1 and 79,400 * 1.03 = 81,782 in
+    # year 2; both years' gains (about 100,000) are above it.
     net_values = _one_time_investment(
         n_years=2, amount=1.5e6, cutoff_growth_rate=0.03
     )

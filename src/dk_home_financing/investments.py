@@ -12,8 +12,11 @@ class NetFinancialValues(MonthlySequence):
     """The invested funds' value each month, after the equity tax.
 
     Each month's `monthly_funds` (index 0: the cash left at the start)
-    are added after that month's return. The tax on the year's gains is
-    withheld month by month (ADR 0002); the cutoff is per adult.
+    are added after that month's return. `monthly_funds` has one value
+    per time point, `12 * n_years + 1`; another length raises ValueError.
+    The tax on the year's gains is withheld month by month (ADR 0002).
+    The cutoff is per adult, at its base value in year 1 and indexed by
+    `equity_tax_cutoff_growth_rate` once a year after that.
     """
 
     def __init__(
@@ -25,6 +28,10 @@ class NetFinancialValues(MonthlySequence):
         n_adults: int = 1,
     ) -> None:
         super().__init__(n_years)
+        if len(monthly_funds) != len(self._ts):
+            raise ValueError(
+                "Length of monthly_funds must be 12 * n_years + 1"
+            )
         # Simulated year 0 uses the base cutoff (like income, unlike the
         # ejendomsværdiskat cutoff, which follows the home values' time
         # points).
@@ -40,7 +47,10 @@ class NetFinancialValues(MonthlySequence):
 
     @property
     def taxes(self) -> FloatArray:
-        """The equity tax withheld each month; a loss gives it back."""
+        """The equity tax withheld each month; a loss gives it back.
+
+        One value per time point, 0 at index 0.
+        """
         return self._taxes
 
     def _calc_yearly_tax(self, yearly_gain: float, year: int) -> float:
