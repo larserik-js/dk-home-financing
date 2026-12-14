@@ -7,7 +7,10 @@ from .typing_aliases import FloatArray
 
 
 class HomeValues(YearlySequence):
-    """The home's value each year, growing at the appreciation rate."""
+    """The home's value each year, `home_price` at t = 0.
+
+    It grows at the effective annual `home_appreciation_rate` (ADR 0001).
+    """
 
     def __init__(
         self, n_years: int, home_price: float, home_appreciation_rate: float
@@ -31,9 +34,11 @@ class HomeTaxes(MonthlySequence):
     payments in months 12 * (k - 1) + 1 to 12 * k, that is at t in
     (k - 1, k]; t = 0 holds 0. The ejendomsværdiskat cutoff of year k is
     the base cutoff grown with national home prices to t = k.
-    The public assessment is 80 % of the home value and the land value
-    60 % of that (crude estimates); both are taxed at 80 % of their
-    value (forsigtighedsprincippet).
+    Assumed, without a source: the public assessment is 80 % of the
+    home value and the land value 60 % of the assessment. Both are taxed
+    on 80 % of their value: forsigtighedsprincippet's 20 % reduction
+    (lov nr. 278 af 2018,
+    https://www.retsinformation.dk/eli/lta/2018/278).
     """
 
     def __init__(
