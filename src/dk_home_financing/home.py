@@ -27,7 +27,10 @@ class HomeValues(YearlySequence):
 class HomeTaxes(MonthlySequence):
     """Monthly ejendomsværdiskat and grundskyld, as positive amounts.
 
-    Year k is taxed on the home value at its end, in 12 equal payments.
+    Year k is taxed on the home value at its end, t = k, in 12 equal
+    payments in months 12 * (k - 1) + 1 to 12 * k, that is at t in
+    (k - 1, k]; t = 0 holds 0. The ejendomsværdiskat cutoff of year k is
+    the base cutoff grown with national home prices to t = k.
     The public assessment is 80 % of the home value and the land value
     60 % of that (crude estimates); both are taxed at 80 % of their
     value (forsigtighedsprincippet).

@@ -167,16 +167,10 @@ def test_national_home_prices_do_not_matter_below_the_cutoff() -> None:
     np.testing.assert_allclose(growing.values, flat.values)
 
 
-# The three tests below also depend on unspecified details, which the
-# HomeTaxes docstring does not state yet: the zero at t = 0, the months
-# 12 * (k - 1) + 1 to 12 * k that hold year k's payments, and the cutoff
-# that year k uses. Each is replaced once the docstring states them.
-
-
 def test_home_taxes_are_spread_evenly_over_the_year() -> None:
-    # Spec missing: the 0 at t = 0 and the placement of the payments.
-    # At a fixed home value of 10M, every month pays 1/12 of the yearly
-    # tax.
+    # HomeTaxes docstring: t = 0 holds 0, and year k pays its tax in 12
+    # equal payments. At a fixed home value of 10M, every month pays 1/12
+    # of the yearly tax.
     home_values = HomeValues(
         n_years=2, home_price=1e7, home_appreciation_rate=0.0
     )
@@ -192,8 +186,8 @@ def test_home_taxes_are_spread_evenly_over_the_year() -> None:
 
 
 def test_home_taxes_follow_the_home_value_at_year_end() -> None:
-    # Spec missing: year 2's payments are months 13 to 24. They are
-    # 1/12 of the yearly tax on the value at t = 2, 10M * 1.07 ** 2.
+    # HomeTaxes docstring: year 2's payments are months 13 to 24. They
+    # are 1/12 of the yearly tax on the value at t = 2, 10M * 1.07 ** 2.
     home_values = HomeValues(
         n_years=2, home_price=1e7, home_appreciation_rate=0.07
     )
@@ -208,7 +202,7 @@ def test_home_taxes_follow_the_home_value_at_year_end() -> None:
 
 
 def test_ejendomsvaerdiskat_cutoff_grows_with_national_home_prices() -> None:
-    # Spec missing: year k uses the cutoff at t = k,
+    # HomeTaxes docstring: year k uses the cutoff grown to t = k,
     # cutoff * 1.03 ** k (Config: grows once a year with national home
     # prices). The home value stays at 15M (taxable property 9.6M, above
     # the cutoff) while the cutoff grows.
