@@ -233,16 +233,11 @@ def test_the_interest_deduction_limit_is_not_indexed() -> None:
     )
 
 
-# The test below also depends on an unspecified detail: the MonthlyFunds
-# docstring does not state how a year's deduction is spread over its
-# months. It is replaced once the docstring states it.
-
-
 @pytest.mark.parametrize("n_adults", [1, 2])
 def test_extra_interest_deduction_applies_only_up_to_the_limit(
     n_adults: int,
 ) -> None:
-    # Spec missing: the deduction is spread evenly over the months.
+    # MonthlyFunds docstring: the deduction is paid in 12 equal parts.
     # 240,000 of interest a year: kommuneskat on all of it, plus 8 points
     # on the first 50,000 per adult (PSL § 11), 1/12 of it each month.
     deductions = _deductions(np.full(12, 20_000.0), n_adults)

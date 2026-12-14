@@ -14,8 +14,10 @@ class IndexedMonthlyAmounts(MonthlySequence):
     """A monthly amount (e.g. income) that is indexed once a year.
 
     Assumes that the amount grows by a constant `growth_rate`, with one
-    step at the start of each simulated year (flat within a year). Index
-    0 holds the initial conditions, so it has no amount.
+    step at the start of each simulated year (flat within a year): year
+    k (1 to n_years) is months 12 * (k - 1) + 1 to 12 * k, each at
+    `init_monthly_amount * (1 + growth_rate) ** (k - 1)`. Index 0 holds
+    the initial conditions, so it has no amount.
     """
 
     def __init__(
@@ -41,7 +43,9 @@ class MonthlyFunds(MonthlySequence):
     """The money left to invest each month; negative is a shortfall.
 
     Net income minus living expenses, loan payments and home taxes, plus
-    the interest deduction. Index 0 holds `cash_after_loan`. The
+    the interest deduction. Index 0 holds `cash_after_loan`. Year k's
+    deduction is computed on that year's interest (months 12 * (k - 1) + 1
+    to 12 * k) and paid in 12 equal parts over the same months. The
     deduction's cutoff is per adult (ADR 0003).
     """
 
