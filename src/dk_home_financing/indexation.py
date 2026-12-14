@@ -15,7 +15,10 @@ from .typing_aliases import FloatArray
 def index_amounts(
     base_amount: float, growth_rate: float, n_years: int
 ) -> FloatArray:
-    """Return the amount for each of the years 0 to n_years - 1."""
+    """Return the amount in force during each year 0 to n_years - 1.
+
+    The result is an array of length n_years.
+    """
     growth_factors = np.power(
         1.0 + growth_rate, np.arange(n_years), dtype=np.float64
     )
