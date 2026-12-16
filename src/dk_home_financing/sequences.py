@@ -30,6 +30,13 @@ class PointSequence(ABC):
         return np_array
 
     def _monthly_to_yearly(self, monthly_values: FloatArray) -> FloatArray:
+        """Sum monthly values into yearly totals.
+
+        `monthly_values` holds one value per monthly time point,
+        `12 * n_years + 1`; another length raises ValueError. The value
+        at t = 0 is ignored. Returns `n_years + 1` values: 0 at t = 0,
+        then year k's total (the sum of its 12 months) at t = k.
+        """
         if (len(monthly_values) - 1) % 12 != 0:
             raise ValueError(
                 "Length of monthly_values must be 12 * n_years + 1"
@@ -39,6 +46,13 @@ class PointSequence(ABC):
         return yearly_values
 
     def _yearly_to_monthly(self, yearly_values: FloatArray) -> FloatArray:
+        """Spread yearly totals evenly over each year's months.
+
+        `yearly_values` holds one value per yearly time point,
+        `n_years + 1`; the value at t = 0 is ignored. Returns
+        `12 * n_years + 1` values: 0 at t = 0, then 1/12 of year k's
+        total in each of its 12 months (t in (k - 1, k]).
+        """
         monthly_values = (1 / 12) * np.ones((12, 1)) * yearly_values[1:]
         monthly_values = monthly_values.flatten(order="F")
         monthly_values = self._prepend_zero(monthly_values)

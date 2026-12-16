@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 from numpy.typing import ArrayLike
 
 from dk_home_financing.sequences import (
@@ -152,3 +153,98 @@ def test_value_is_held_between_points_off_the_yearly_grid() -> None:
     total = TotalValues([_GivenYearly(1, [10.0, 20.0]), off_grid])
     np.testing.assert_allclose(total.ts, [0.0, 0.5, 1.0])
     np.testing.assert_allclose(total.values, [11.0, 12.0, 23.0])
+
+
+# PointSequence._monthly_to_yearly and _yearly_to_monthly
+#
+# Protected on purpose: they are the subclass interface, so they are
+# specified by their docstrings and called here on a minimal subclass.
+
+
+def _any_sequence() -> PointSequence:
+    # Both conversions depend only on their argument, not on the instance.
+    return _GivenPoints(ts=[0.0], values=[0.0])
+
+
+def test_monthly_to_yearly_sums_each_years_twelve_months() -> None:
+    # Year 1 holds months 1..12 with values 1..12: 1 + ... + 12 = 78.
+    # Year 2 holds months 13..24 with value 10 each: 12 * 10 = 120.
+    monthly = np.concatenate([[0.0], np.arange(1.0, 13.0), np.full(12, 10.0)])
+    yearly = _any_sequence()._monthly_to_yearly(monthly)
+    np.testing.assert_allclose(yearly, [0.0, 78.0, 120.0])
+
+
+def test_monthly_to_yearly_has_n_years_plus_one_values() -> None:
+    # 12 * 3 + 1 = 37 monthly values -> 3 + 1 = 4 yearly values.
+    yearly = _any_sequence()._monthly_to_yearly(np.ones(37))
+    assert yearly.shape == (4,)
+
+
+def test_monthly_to_yearly_ignores_the_value_at_t_zero() -> None:
+    # The 1000 at t = 0 is in no year: the output starts at 0 and
+    # year 1 is 12 * 1 = 12.
+    monthly = np.concatenate([[1000.0], np.ones(12)])
+    yearly = _any_sequence()._monthly_to_yearly(monthly)
+    np.testing.assert_allclose(yearly, [0.0, 12.0])
+
+
+def test_monthly_to_yearly_of_zero_years_is_a_single_zero() -> None:
+    # 12 * 0 + 1 = 1 monthly value -> 0 + 1 = 1 yearly value, 0 at t = 0.
+    yearly = _any_sequence()._monthly_to_yearly(np.array([5.0]))
+    np.testing.assert_allclose(yearly, [0.0])
+
+
+@pytest.mark.parametrize(
+    "length",
+    [
+        0,  # empty: not 12 * n + 1 for any n >= 0
+        12,  # one year without the t = 0 value
+        14,  # one year plus one month too many
+        24,  # 12 * 2, one short of 25
+    ],
+)
+def test_monthly_to_yearly_rejects_a_length_other_than_12_n_plus_1(
+    length: int,
+) -> None:
+    with pytest.raises(ValueError, match=r"12 \* n_years \+ 1"):
+        _any_sequence()._monthly_to_yearly(np.ones(length))
+
+
+def test_yearly_to_monthly_spreads_each_year_evenly_over_its_months() -> None:
+    # Year 1's 120 gives 120 / 12 = 10 in months 1..12; year 2's 24 gives
+    # 24 / 12 = 2 in months 13..24.
+    yearly = np.array([0.0, 120.0, 24.0])
+    monthly = _any_sequence()._yearly_to_monthly(yearly)
+    expected = np.concatenate([[0.0], np.full(12, 10.0), np.full(12, 2.0)])
+    np.testing.assert_allclose(monthly, expected)
+
+
+def test_yearly_to_monthly_has_12_n_years_plus_one_values() -> None:
+    # 3 + 1 = 4 yearly values -> 12 * 3 + 1 = 37 monthly values.
+    monthly = _any_sequence()._yearly_to_monthly(np.ones(4))
+    assert monthly.shape == (37,)
+
+
+def test_yearly_to_monthly_ignores_the_value_at_t_zero() -> None:
+    # The 1000 at t = 0 is spread nowhere: the output starts at 0 and
+    # year 1's 12 gives 12 / 12 = 1 in each of its months.
+    yearly = np.array([1000.0, 12.0])
+    monthly = _any_sequence()._yearly_to_monthly(yearly)
+    np.testing.assert_allclose(monthly, [0.0] + [1.0] * 12)
+
+
+def test_yearly_to_monthly_of_zero_years_is_a_single_zero() -> None:
+    # 0 + 1 = 1 yearly value -> 12 * 0 + 1 = 1 monthly value, 0 at t = 0.
+    monthly = _any_sequence()._yearly_to_monthly(np.array([5.0]))
+    np.testing.assert_allclose(monthly, [0.0])
+
+
+def test_spreading_then_summing_returns_the_yearly_totals() -> None:
+    # Each year's 12 months of total / 12 sum back to the total; t = 0
+    # becomes 0 because both conversions ignore it.
+    yearly = np.array([7.0, 120.0, -36.0, 0.5])
+    sequence = _any_sequence()
+    round_trip = sequence._monthly_to_yearly(
+        sequence._yearly_to_monthly(yearly)
+    )
+    np.testing.assert_allclose(round_trip, [0.0, 120.0, -36.0, 0.5])
