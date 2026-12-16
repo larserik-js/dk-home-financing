@@ -42,7 +42,9 @@ class AmortizedLoan(MonthlySequence):
     """An annuity loan's remaining debt, month by month.
 
     The values are negative (debt) and start at `-init_principal`;
-    `loan_duration` and `n_interest_only_years` are in years.
+    `loan_duration` and `n_interest_only_years` are in years;
+    `n_interest_only_years` must be less than `loan_duration`, otherwise
+    raises ValueError.
     """
 
     def __init__(
@@ -53,6 +55,10 @@ class AmortizedLoan(MonthlySequence):
         n_interest_only_years: int = 0,
     ) -> None:
         super().__init__(loan_duration)
+        if n_interest_only_years >= loan_duration:
+            raise ValueError(
+                "n_interest_only_years must be less than loan_duration"
+            )
         self._init_principal = init_principal
         self._nominal_interest_rate = nominal_interest_rate
         self._loan_duration = loan_duration
