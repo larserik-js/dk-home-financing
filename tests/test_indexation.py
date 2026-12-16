@@ -44,3 +44,26 @@ def test_negative_growth_shrinks_the_amount_each_year() -> None:
     # 1000 * 0.9 ** k for k = 0..4.
     amounts = index_amounts(BASE_AMOUNT, -0.10, N_YEARS)
     np.testing.assert_allclose(amounts, [1000.0, 900.0, 810.0, 729.0, 656.1])
+
+
+def test_negative_years_raise_value_error() -> None:
+    # Docstring: "n_years must be at least 0".
+    with pytest.raises(ValueError):
+        index_amounts(BASE_AMOUNT, GROWTH_RATE, -1)
+
+
+def test_growth_rate_of_minus_one_raises_value_error() -> None:
+    # Docstring: "growth_rate above -1 (-100 %)", so -1 itself is rejected.
+    with pytest.raises(ValueError):
+        index_amounts(BASE_AMOUNT, -1.0, N_YEARS)
+
+
+def test_growth_rate_below_minus_one_raises_value_error() -> None:
+    with pytest.raises(ValueError):
+        index_amounts(BASE_AMOUNT, -1.5, N_YEARS)
+
+
+def test_growth_rate_just_above_minus_one_is_accepted() -> None:
+    # Lower edge of "growth_rate above -1": 1000 * 0.01 ** k for k = 0..4.
+    amounts = index_amounts(BASE_AMOUNT, -0.99, N_YEARS)
+    np.testing.assert_allclose(amounts, [1000.0, 10.0, 0.1, 0.001, 0.00001])

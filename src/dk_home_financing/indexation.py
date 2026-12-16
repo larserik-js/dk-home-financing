@@ -17,8 +17,13 @@ def index_amounts(
 ) -> FloatArray:
     """Return the amount in force during each year 0 to n_years - 1.
 
-    The result is an array of length n_years.
+    The result is an array of length n_years. n_years must be at least 0
+    and growth_rate above -1 (-100 %); otherwise raises ValueError.
     """
+    if n_years < 0:
+        raise ValueError("n_years must be at least 0")
+    if growth_rate <= -1.0:
+        raise ValueError("growth_rate must be above -1")
     growth_factors = np.power(
         1.0 + growth_rate, np.arange(n_years), dtype=np.float64
     )
