@@ -69,17 +69,30 @@ class PointSequence(ABC):
         return self._values
 
 
+def _check_n_years(n_years: int) -> None:
+    if n_years < 0:
+        raise ValueError("n_years must be at least 0")
+
+
 class MonthlySequence(PointSequence):
-    """A sequence with `12 * n_years + 1` monthly time points."""
+    """A sequence with `12 * n_years + 1` monthly time points.
+
+    `n_years` must be at least 0; otherwise raises ValueError.
+    """
 
     def __init__(self, n_years: int) -> None:
+        _check_n_years(n_years)
         self._ts = np.linspace(0.0, n_years, 12 * n_years + 1)
 
 
 class YearlySequence(PointSequence):
-    """A sequence with `n_years + 1` yearly time points."""
+    """A sequence with `n_years + 1` yearly time points.
+
+    `n_years` must be at least 0; otherwise raises ValueError.
+    """
 
     def __init__(self, n_years: int) -> None:
+        _check_n_years(n_years)
         self._ts = np.linspace(0.0, n_years, n_years + 1)
 
 

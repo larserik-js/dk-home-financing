@@ -67,6 +67,13 @@ def test_monthly_sequence_of_zero_years_has_only_the_start() -> None:
     np.testing.assert_allclose(sequence.ts, [0.0])
 
 
+def test_monthly_sequence_rejects_a_negative_number_of_years() -> None:
+    # Matching the message shows the project's check fires, not NumPy's
+    # own ValueError for a negative linspace length (12 * -1 + 1 = -11).
+    with pytest.raises(ValueError, match="at least 0"):
+        _GivenMonthly(-1, [])
+
+
 # YearlySequence
 
 
@@ -83,6 +90,11 @@ def test_yearly_time_points_are_whole_years_from_zero() -> None:
 def test_yearly_sequence_of_zero_years_has_only_the_start() -> None:
     sequence = _GivenYearly(0, [0.0])
     np.testing.assert_allclose(sequence.ts, [0.0])
+
+
+def test_yearly_sequence_rejects_a_negative_number_of_years() -> None:
+    with pytest.raises(ValueError, match="at least 0"):
+        _GivenYearly(-1, [])
 
 
 # TotalValues
