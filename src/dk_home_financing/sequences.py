@@ -86,8 +86,9 @@ class YearlySequence(PointSequence):
 class TotalValues(PointSequence):
     """The sum of sequences, on the union of their time points.
 
-    Between its own points, a sequence keeps its last value; before its
-    first point it counts as 0.
+    Between its own points and after its last point, a sequence keeps its
+    last value; before its first point it counts as 0. An empty list
+    gives no time points and no values.
     """
 
     def __init__(self, point_sequences: Sequence[PointSequence]) -> None:

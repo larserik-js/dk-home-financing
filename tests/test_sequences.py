@@ -155,6 +155,22 @@ def test_value_is_held_between_points_off_the_yearly_grid() -> None:
     np.testing.assert_allclose(total.values, [11.0, 12.0, 23.0])
 
 
+def test_sequence_keeps_its_last_value_after_its_last_point() -> None:
+    # The short sequence ends at year 1 with 2; at year 2 it still counts
+    # 2: [1 + 10, 2 + 20, 2 + 30].
+    total = TotalValues(
+        [_GivenYearly(1, [1.0, 2.0]), _GivenYearly(2, [10.0, 20.0, 30.0])]
+    )
+    np.testing.assert_allclose(total.ts, [0.0, 1.0, 2.0])
+    np.testing.assert_allclose(total.values, [11.0, 22.0, 32.0])
+
+
+def test_total_of_no_sequences_has_no_time_points_and_no_values() -> None:
+    total = TotalValues([])
+    assert total.ts.shape == (0,)
+    assert total.values.shape == (0,)
+
+
 # PointSequence._monthly_to_yearly and _yearly_to_monthly
 #
 # Protected on purpose: they are the subclass interface, so they are
