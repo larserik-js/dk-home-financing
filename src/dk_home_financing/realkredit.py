@@ -31,7 +31,8 @@ KURSSKAERING_RATE = 0.0025
 # pant i fast ejendom fell from 1.45 % to 1.25 % on 1 January 2026; the
 # fixed fee is unchanged). The reduction factor is unsourced: the full
 # afgift applies to a new purchase loan, and TAL § 6 a only offsets
-# afgift already paid when refinancing.
+# afgift already paid when refinancing. The afgift is multiplied by this
+# factor: it is the share that is paid.
 TINGLYSNINGSAFGIFT_FIXED = 1825
 TINGLYSNINGSAFGIFT_RATE = 0.0125
 TINGLYSNINGSAFGIFT_REDUCTION = 0.25

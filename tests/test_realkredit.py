@@ -166,8 +166,7 @@ def test_fees_are_the_sum_of_the_five_one_off_fees() -> None:
     # Reduced tinglysningsafgift + ekspeditionsgebyr + kurtage + kurssikring
     # + lawyer fees. Tinglysningsafgift, kurtage and kurssikring depend on
     # the nominal loan amount; the other two are fixed.
-    # Spec gap: no docstring or comment says how the reduction factor is
-    # applied; this assumes the afgift is multiplied by it.
+    # The afgift is multiplied by the reduction factor (the share paid).
     tinglysningsafgift = TINGLYSNINGSAFGIFT_REDUCTION * (
         TINGLYSNINGSAFGIFT_FIXED + TINGLYSNINGSAFGIFT_RATE * LOAN
     )
