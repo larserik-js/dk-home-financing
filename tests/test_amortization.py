@@ -82,8 +82,9 @@ def test_loan_payment_after_interest_only_period_is_the_annuity() -> None:
     )
 
 
-# AmortizedLoan: validation. An interest-only period one year shorter
-# than the loan is accepted; the interest-only tests here use 1 of 2.
+# AmortizedLoan: validation. The accepted boundaries are covered by the
+# other tests: an interest-only period of 0 years (the default, e.g. in
+# the one-year loans below) and one year shorter than the loan (1 of 2).
 
 
 def test_interest_only_period_as_long_as_the_loan_is_rejected() -> None:
@@ -104,6 +105,21 @@ def test_interest_only_period_longer_than_the_loan_is_rejected() -> None:
             loan_duration=2,
             n_interest_only_years=3,
         )
+
+
+def test_negative_interest_only_period_is_rejected() -> None:
+    with pytest.raises(ValueError, match="n_interest_only_years"):
+        AmortizedLoan(
+            PRINCIPAL,
+            NOMINAL_RATE,
+            loan_duration=2,
+            n_interest_only_years=-1,
+        )
+
+
+def test_zero_year_loan_is_rejected() -> None:
+    with pytest.raises(ValueError, match="loan_duration"):
+        AmortizedLoan(PRINCIPAL, NOMINAL_RATE, loan_duration=0)
 
 
 # AmortizedLoan: payment schedule
