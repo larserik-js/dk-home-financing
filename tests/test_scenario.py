@@ -328,17 +328,17 @@ def test_a_shortfall_is_subtracted_from_the_investments() -> None:
 
 def test_first_shortfall_month_is_the_first_negative_month() -> None:
     monthly_funds = np.array([100.0, 5.0, -1.0, 3.0, -2.0])
-    assert scenario.first_shortfall_month(monthly_funds) == 2
+    assert scenario._first_shortfall_month(monthly_funds) == 2
 
 
 def test_a_month_of_zero_funds_is_not_a_shortfall() -> None:
     monthly_funds = np.array([100.0, 0.0, 0.0])
-    assert scenario.first_shortfall_month(monthly_funds) is None
+    assert scenario._first_shortfall_month(monthly_funds) is None
 
 
 def test_a_negative_start_is_a_shortfall_at_index_0() -> None:
     monthly_funds = np.array([-1.0, 5.0])
-    assert scenario.first_shortfall_month(monthly_funds) == 0
+    assert scenario._first_shortfall_month(monthly_funds) == 0
 
 
 # --- Investments ------------------------------------------------------------
