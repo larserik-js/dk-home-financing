@@ -10,25 +10,25 @@ import numpy as np
 from .typing_aliases import FloatArray
 
 # Bidrag per loan-to-value bracket: up to 40 %, 40-60 % and 60-80 %.
-_BIDRAG_BRACKET_TOPS = np.array([0.4, 0.6, 0.8])
-_BIDRAG_RATES = np.array([0.0033, 0.008, 0.01])
+BIDRAG_BRACKET_TOPS = np.array([0.4, 0.6, 0.8])
+BIDRAG_RATES = np.array([0.0033, 0.008, 0.01])
 
 # Shares of the nominal loan amount added to the principal.
-_KURSTAB_RATE = 0.02
-_KURSSKAERING_RATE = 0.0025
+KURSTAB_RATE = 0.02
+KURSSKAERING_RATE = 0.0025
 
 # Tinglysningsafgift, 2026 rates (Skattestyrelsen: the variable rate on
 # pant i fast ejendom fell from 1.45 % to 1.25 % on 1 January 2026; the
 # fixed fee is unchanged). The reduction factor is unsourced (see ROADMAP).
-_TINGLYSNINGSAFGIFT_FIXED = 1825
-_TINGLYSNINGSAFGIFT_RATE = 0.0125
-_TINGLYSNINGSAFGIFT_REDUCTION = 0.25
+TINGLYSNINGSAFGIFT_FIXED = 1825
+TINGLYSNINGSAFGIFT_RATE = 0.0125
+TINGLYSNINGSAFGIFT_REDUCTION = 0.25
 
 # Other fees, in DKK or as shares of the nominal loan amount.
-_EKSPEDITIONSGEBYR = 9000
-_LAWYER_FEES = 8000
-_KURTAGE_RATE = 0.0015
-_KURSSIKRING_RATE = 0.005
+EKSPEDITIONSGEBYR = 9000
+LAWYER_FEES = 8000
+KURTAGE_RATE = 0.0015
+KURSSIKRING_RATE = 0.005
 
 
 class RealkreditLoanFees:
@@ -41,28 +41,28 @@ class RealkreditLoanFees:
     def __init__(self, nominal_loan_amount: float) -> None:
         self._nominal_loan_amount = nominal_loan_amount
         self._tinglysningsafgift = self._calc_tinglysningsafgift()
-        self._ekspeditionsgebyr = _EKSPEDITIONSGEBYR
+        self._ekspeditionsgebyr = EKSPEDITIONSGEBYR
         self._kurtage = self._calc_kurtage()
         self._kurssikring = self._calc_kurssikring()
-        self._lawyer_fees = _LAWYER_FEES
+        self._lawyer_fees = LAWYER_FEES
         self._tot_fees = self._calc_tot_fees()
 
     def _calc_tinglysningsafgift(self) -> float:
         tinglysningsafgift = (
-            _TINGLYSNINGSAFGIFT_FIXED
-            + _TINGLYSNINGSAFGIFT_RATE * self._nominal_loan_amount
+            TINGLYSNINGSAFGIFT_FIXED
+            + TINGLYSNINGSAFGIFT_RATE * self._nominal_loan_amount
         )
         reduced_tinglysningsafgift = (
-            _TINGLYSNINGSAFGIFT_REDUCTION * tinglysningsafgift
+            TINGLYSNINGSAFGIFT_REDUCTION * tinglysningsafgift
         )
         return reduced_tinglysningsafgift
 
     def _calc_kurtage(self) -> float:
-        kurtage = _KURTAGE_RATE * self._nominal_loan_amount
+        kurtage = KURTAGE_RATE * self._nominal_loan_amount
         return kurtage
 
     def _calc_kurssikring(self) -> float:
-        kurssikring = _KURSSIKRING_RATE * self._nominal_loan_amount
+        kurssikring = KURSSIKRING_RATE * self._nominal_loan_amount
         return kurssikring
 
     def _calc_tot_fees(self) -> float:
@@ -113,7 +113,7 @@ class RealkreditLoan:
         )
 
     def _calc_bracket_weights(self) -> FloatArray:
-        brackets = _BIDRAG_BRACKET_TOPS
+        brackets = BIDRAG_BRACKET_TOPS
         if np.isclose(self._loan_to_value_ratio, 0.0):
             return np.zeros_like(brackets)
         diffs = np.diff(brackets, prepend=0.0)
@@ -128,7 +128,7 @@ class RealkreditLoan:
 
     def _calc_bidrag(self) -> float:
         weights = self._calc_bracket_weights()
-        bidrag = np.sum(weights * _BIDRAG_RATES)
+        bidrag = np.sum(weights * BIDRAG_RATES)
         return bidrag
 
     def _calc_interest_rate_with_bidrag(self) -> float:
@@ -136,11 +136,11 @@ class RealkreditLoan:
         return interest_rate_with_bidrag
 
     def _calc_kurstab(self) -> float:
-        kurstab = _KURSTAB_RATE * self._nominal_loan_amount
+        kurstab = KURSTAB_RATE * self._nominal_loan_amount
         return kurstab
 
     def _calc_kursskaering(self) -> float:
-        kursskaering = _KURSSKAERING_RATE * self._nominal_loan_amount
+        kursskaering = KURSSKAERING_RATE * self._nominal_loan_amount
         return kursskaering
 
     def _calc_expenses(self) -> float:
