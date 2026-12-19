@@ -82,7 +82,9 @@ def format_percent(fraction: float) -> str:
 def error_message(error: ErrorDetails) -> str:
     """A validation error's message, with rate limits in percent.
 
-    Pydantic's "Value error, " prefix is dropped.
+    Pydantic's "Value error, " prefix is dropped. A limit error of a rate
+    field (gt, ge, lt or le) reads "Input should be <limit words> <limit
+    in percent>", e.g. "Input should be greater than 0%".
 
     The interface adds which input it concerns: errors from a model
     validator have no location, as their message names the fields.

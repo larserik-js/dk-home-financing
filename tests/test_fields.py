@@ -126,6 +126,33 @@ def test_error_message_states_an_inclusive_rate_floor_in_percent() -> None:
     )
 
 
+def test_error_message_states_a_rate_ceiling_in_percent() -> None:
+    # No Config field has an upper limit, so the error is built by hand in
+    # the shape Pydantic gives an lt=0.5 violation; 0.5 is 50 %.
+    error: ErrorDetails = {
+        "type": "less_than",
+        "loc": ("loan_interest_rate",),
+        "msg": "Input should be less than 0.5",
+        "input": 0.6,
+        "ctx": {"lt": 0.5},
+    }
+    assert fields.error_message(error) == "Input should be less than 50%"
+
+
+def test_error_message_states_an_inclusive_rate_ceiling_in_percent() -> None:
+    # Built by hand as above, for an le=0.25 violation; 0.25 is 25 %.
+    error: ErrorDetails = {
+        "type": "less_than_equal",
+        "loc": ("loan_interest_rate",),
+        "msg": "Input should be less than or equal to 0.25",
+        "input": 0.3,
+        "ctx": {"le": 0.25},
+    }
+    assert fields.error_message(error) == (
+        "Input should be less than or equal to 25%"
+    )
+
+
 def test_error_message_keeps_limits_of_other_fields() -> None:
     # home_price has gt=0 and is an amount, not a rate.
     error = _only_error(home_price=0)
