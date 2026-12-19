@@ -43,7 +43,10 @@ def is_fraction(field_name: str) -> bool:
 
 
 def field_type(field_name: str) -> type[int] | type[float]:
-    """The type to parse the field's input as."""
+    """The type to parse the field's input as.
+
+    The field's annotation, or for a Literal the type of its choices.
+    """
     # Config fields are floats, ints, or Literals of ints (n_adults);
     # Pydantic checks the parsed values.
     annotation = Config.model_fields[field_name].annotation
@@ -78,6 +81,8 @@ def format_percent(fraction: float) -> str:
 
 def error_message(error: ErrorDetails) -> str:
     """A validation error's message, with rate limits in percent.
+
+    Pydantic's "Value error, " prefix is dropped.
 
     The interface adds which input it concerns: errors from a model
     validator have no location, as their message names the fields.

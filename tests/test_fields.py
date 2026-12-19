@@ -146,9 +146,7 @@ def test_error_message_keeps_errors_of_choices() -> None:
 
 
 def test_error_message_of_a_model_validator_names_the_fields() -> None:
-    # Spec gap: the docstring does not state that Pydantic's
-    # "Value error, " prefix is dropped. This test stays, and is replaced
-    # once the spec states it.
+    # Docstring: Pydantic's "Value error, " prefix is dropped.
     error = _only_error(n_years=5, interest_only_years=5)
     assert fields.error_message(error) == (
         "the interest-only period must be shorter than the years simulated"
