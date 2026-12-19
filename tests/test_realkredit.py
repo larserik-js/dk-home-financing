@@ -1,6 +1,20 @@
 import pytest
 
-from dk_home_financing.realkredit import RealkreditLoan, RealkreditLoanFees
+from dk_home_financing.realkredit import (
+    BIDRAG_BRACKET_TOPS,
+    BIDRAG_RATES,
+    EKSPEDITIONSGEBYR,
+    KURSSIKRING_RATE,
+    KURSSKAERING_RATE,
+    KURSTAB_RATE,
+    KURTAGE_RATE,
+    LAWYER_FEES,
+    TINGLYSNINGSAFGIFT_FIXED,
+    TINGLYSNINGSAFGIFT_RATE,
+    TINGLYSNINGSAFGIFT_REDUCTION,
+    RealkreditLoan,
+    RealkreditLoanFees,
+)
 
 # Home price 10M and loan 5M (the Config defaults): loan-to-value 0.5.
 HOME_PRICE = 1e7
@@ -98,50 +112,70 @@ def test_fees_of_a_zero_loan_amount_are_zero() -> None:
     assert RealkreditLoanFees(0.0).tot_fees == pytest.approx(0.0)
 
 
-# Figures without a public spec. The figures below (bidrag brackets and
-# rates, kurstab, kursskæring and the fees) live only in private
-# constants, mostly without a cited source. Kept until the spec exists
-# (ROADMAP.md); then replaced by tests against the specified values.
+# Figures stated as assumptions. The bidrag brackets and rates, kurstab,
+# kursskæring and the fees are public module constants that may change,
+# so these tests check how the constants combine, not their values.
 
 
-@pytest.mark.parametrize(
-    "loan_amount, expected_bidrag",
-    [
-        # All of the loan is in the lowest bracket (up to 40 %).
-        (3e6, 0.0033),
-        # 40 % at 0.33 %, 10 % at 0.8 %, weighted by share of the loan.
-        (5e6, (0.4 * 0.0033 + 0.1 * 0.008) / 0.5),
-        # Exactly the top of the highest bracket (80 %).
-        (8e6, (0.4 * 0.0033 + 0.2 * 0.008 + 0.2 * 0.01) / 0.8),
-    ],
-)
-def test_interest_rate_adds_weighted_bidrag(
-    loan_amount: float, expected_bidrag: float
-) -> None:
-    loan = RealkreditLoan(loan_amount, HOME_PRICE, NOMINAL_RATE)
-    assert loan.interest_rate_with_bidrag == pytest.approx(
-        NOMINAL_RATE + expected_bidrag
+def test_bidrag_is_the_lowest_rate_when_all_of_the_loan_is_in_it() -> None:
+    # Loan-to-value halfway to the top of the lowest bracket: the whole
+    # loan is in that bracket, so its weight is 1.
+    ratio = BIDRAG_BRACKET_TOPS[0] / 2
+    assert _bidrag(ratio * HOME_PRICE) == pytest.approx(BIDRAG_RATES[0])
+
+
+def test_bidrag_spanning_two_brackets_is_weighted_by_the_loan_share() -> None:
+    # Loan-to-value halfway between the tops of the first two brackets:
+    # the share up to the first top carries the first rate, the rest the
+    # second, each weighted by its share of the loan.
+    low_top, mid_top = BIDRAG_BRACKET_TOPS[0], BIDRAG_BRACKET_TOPS[1]
+    ratio = (low_top + mid_top) / 2
+    expected = (
+        low_top * BIDRAG_RATES[0] + (ratio - low_top) * BIDRAG_RATES[1]
+    ) / ratio
+    assert _bidrag(ratio * HOME_PRICE) == pytest.approx(expected)
+
+
+def test_bidrag_at_the_top_weights_each_bracket_by_its_width() -> None:
+    # Loan-to-value exactly at the top of the highest bracket: each
+    # bracket is full, so its share of the loan is its width over the
+    # ratio.
+    ratio = BIDRAG_BRACKET_TOPS[-1]
+    bottoms = [0.0, *BIDRAG_BRACKET_TOPS[:-1]]
+    expected = (
+        sum(
+            (top - bottom) * rate
+            for bottom, top, rate in zip(
+                bottoms, BIDRAG_BRACKET_TOPS, BIDRAG_RATES, strict=True
+            )
+        )
+        / ratio
     )
+    assert _bidrag(ratio * HOME_PRICE) == pytest.approx(expected)
 
 
-def test_init_principal_includes_kurstab_and_kursskaering() -> None:
-    # Kurstab (2 %) + kursskæring (0.25 %) of the nominal loan amount.
+def test_init_principal_is_the_loan_plus_kurstab_and_kursskaering() -> None:
+    # Kurstab and kursskæring are shares of the nominal loan amount.
     loan = RealkreditLoan(LOAN, HOME_PRICE, NOMINAL_RATE)
     assert loan.init_principal == pytest.approx(
-        LOAN + 0.02 * LOAN + 0.0025 * LOAN
+        LOAN + KURSTAB_RATE * LOAN + KURSSKAERING_RATE * LOAN
     )
 
 
-def test_fees() -> None:
+def test_fees_are_the_sum_of_the_five_one_off_fees() -> None:
     # Reduced tinglysningsafgift + ekspeditionsgebyr + kurtage + kurssikring
-    # + lawyer fees. Only the tinglysningsafgift (1825 DKK + 1.25 % of the
-    # pant, Skattestyrelsen 2026) has a cited source; its 0.25 reduction
-    # factor does not.
+    # + lawyer fees. Tinglysningsafgift, kurtage and kurssikring depend on
+    # the nominal loan amount; the other two are fixed.
+    # Spec gap: no docstring or comment says how the reduction factor is
+    # applied; this assumes the afgift is multiplied by it.
+    tinglysningsafgift = TINGLYSNINGSAFGIFT_REDUCTION * (
+        TINGLYSNINGSAFGIFT_FIXED + TINGLYSNINGSAFGIFT_RATE * LOAN
+    )
     expected = (
-        0.25 * (1825 + 0.0125 * LOAN)
-        + 9000
-        + 0.0015 * LOAN
-        + 0.005 * LOAN
-        + 8000
+        tinglysningsafgift
+        + EKSPEDITIONSGEBYR
+        + KURTAGE_RATE * LOAN
+        + KURSSIKRING_RATE * LOAN
+        + LAWYER_FEES
     )
     assert RealkreditLoanFees(LOAN).tot_fees == pytest.approx(expected)
