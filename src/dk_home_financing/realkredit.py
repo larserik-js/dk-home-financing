@@ -3,6 +3,10 @@
 All costs are paid once when the loan is taken, except bidrag, which is
 added to the interest rate. Bidrag is set from the initial loan-to-value
 ratio.
+
+Only tinglysningsafgift is set by law; its comment names the source. The
+other figures are assumptions: typical values, not one lender's prices.
+The comment at each figure says what it depends on.
 """
 
 import numpy as np
@@ -10,21 +14,33 @@ import numpy as np
 from .typing_aliases import FloatArray
 
 # Bidrag per loan-to-value bracket: up to 40 %, 40-60 % and 60-80 %.
+# Assumption: each lender sets its own brackets and rates, which also
+# differ by loan type.
 BIDRAG_BRACKET_TOPS = np.array([0.4, 0.6, 0.8])
 BIDRAG_RATES = np.array([0.0033, 0.008, 0.01])
 
 # Shares of the nominal loan amount added to the principal.
+# Assumption: kurstab is the loss when the bonds sell below par, here at
+# a price of 98; it depends on the bond price when the loan is taken.
 KURSTAB_RATE = 0.02
+# Assumption: the lender's deduction from the bond price; set by each
+# lender.
 KURSSKAERING_RATE = 0.0025
 
 # Tinglysningsafgift, 2026 rates (Skattestyrelsen: the variable rate on
 # pant i fast ejendom fell from 1.45 % to 1.25 % on 1 January 2026; the
-# fixed fee is unchanged). The reduction factor is unsourced (see ROADMAP).
+# fixed fee is unchanged). The reduction factor is unsourced: the full
+# afgift applies to a new purchase loan, and TAL § 6 a only offsets
+# afgift already paid when refinancing.
 TINGLYSNINGSAFGIFT_FIXED = 1825
 TINGLYSNINGSAFGIFT_RATE = 0.0125
 TINGLYSNINGSAFGIFT_REDUCTION = 0.25
 
 # Other fees, in DKK or as shares of the nominal loan amount.
+# Assumptions: ekspeditionsgebyr and kurtage (brokerage on the bonds) are
+# set by each lender, and lawyer fees by each lawyer. Kurssikring, fixing
+# the bond price before the loan is paid out, depends on the market and
+# on how long the price is fixed.
 EKSPEDITIONSGEBYR = 9000
 LAWYER_FEES = 8000
 KURTAGE_RATE = 0.0015
