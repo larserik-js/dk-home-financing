@@ -4,12 +4,7 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
 from .scenario import Results
-from .sequences import (
-    MonthlySequence,
-    PointSequence,
-    TotalValues,
-    YearlySequence,
-)
+from .sequences import PointSequence, YearlySequence
 
 
 class _Artist:
@@ -21,15 +16,7 @@ class _Artist:
         self.marker = self._get_marker()
 
     def _get_marker(self) -> str | None:
-        if isinstance(self.point_seq, MonthlySequence):
-            marker = None
-        elif isinstance(self.point_seq, YearlySequence):
-            marker = "x"
-        elif isinstance(self.point_seq, TotalValues):
-            marker = None
-        else:
-            raise ValueError(f"point_seq of type {self.point_seq}")
-        return marker
+        return "x" if isinstance(self.point_seq, YearlySequence) else None
 
 
 class _HomeValuesArtist(_Artist):
