@@ -79,5 +79,5 @@ omit = ["tests/*", ".venv/*", "scripts/*"]
 [tool.coverage.report]
 exclude_also = ["@abstractmethod"]
 # The measured level; raise it as coverage grows, never lower it.
-fail_under = 98.8
+fail_under = 99.2
 precision = 1
