@@ -270,31 +270,42 @@ def test_curve_does_not_depend_on_the_base_loan() -> None:
 
 
 def test_curve_has_the_payments_of_the_scenarios() -> None:
-    # Enough cash for every ratio, also without a loan.
-    base = Config(home_price=6e6, init_cash=7e6, loan_amount=3e6)
-    curve = loan_to_value_curve(base, max_loan=5e6, step=0.4)
-    for loan, down_payment, first_payment in zip(
-        curve["loan_amount"],
-        curve["down_payment"],
+    # Loans of 0, 40 and 80 % of 6M, with enough cash for each. 15,000 a
+    # month after expenses cannot pay the largest loan: a shortfall.
+    base = Config(
+        home_price=6e6,
+        init_cash=7e6,
+        init_net_monthly_income=35_000,
+        loan_amount=3e6,
+    )
+    curve = loan_to_value_curve(base, max_loan=4.8e6, step=0.4)
+    assert list(curve["status"]) == [Status.OK, Status.OK, Status.SHORTFALL]
+    # The price minus the loan: 6M - 0, 6M - 2.4M and 6M - 4.8M.
+    np.testing.assert_allclose(curve["down_payment"], [6e6, 3.6e6, 1.2e6])
+    np.testing.assert_allclose(
         curve["first_monthly_payment"],
-    ):
-        cfg = Config(home_price=6e6, init_cash=7e6, loan_amount=loan)
-        results = calc_results(cfg)
-        assert results is not None
-        assert down_payment == pytest.approx(
-            results.realkredit_loan.down_payment
-        )
-        assert first_payment == pytest.approx(results.first_monthly_payment)
+        [
+            _results(
+                Config(
+                    home_price=6e6,
+                    init_cash=7e6,
+                    init_net_monthly_income=35_000,
+                    loan_amount=loan,
+                )
+            ).first_monthly_payment
+            for loan in (0.0, 2.4e6, 4.8e6)
+        ],
+    )
 
 
-def test_curve_payments_are_nan_when_the_purchase_is_not_possible() -> None:
+def test_curve_values_are_nan_only_when_the_cash_is_too_low() -> None:
     curve = loan_to_value_curve(
         Config(home_price=7e6), max_loan=5e6, step=0.05
     )
-    unaffordable = curve[curve["status"] == Status.UNAFFORDABLE]
-    assert not unaffordable.empty
-    assert unaffordable["down_payment"].isna().all()
-    assert unaffordable["first_monthly_payment"].isna().all()
+    unaffordable = curve["status"] == Status.UNAFFORDABLE
+    assert set(unaffordable) == {True, False}
+    for column in ["final_net_worth", "down_payment", "first_monthly_payment"]:
+        assert list(curve[column].isna()) == list(unaffordable)
 
 
 def test_curve_without_a_loan_has_a_single_ratio() -> None:

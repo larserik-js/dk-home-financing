@@ -53,7 +53,7 @@ assumptions.
 - Net worth per loan-to-value ratio, from 0 to 80 %, with the best
   ratio, ratios with a monthly shortfall, and impossible ratios (cash too
   low, above the max loan amount) told apart. Hovering a ratio shows its
-  loan, down payment, first monthly payment and net worth.
+  loan, down payment, first monthly payment, net worth and status.
 
 ### Empty states
 - The ranges hold no cell: only a warning that states how far apart the

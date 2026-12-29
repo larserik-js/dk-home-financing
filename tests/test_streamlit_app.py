@@ -624,21 +624,34 @@ def test_a_clicked_cell_shows_its_loan_to_value_curve(at: AppTest) -> None:
     np.testing.assert_allclose(_array(star["y"]), [best["final_net_worth"]])
 
 
-def test_the_loan_to_value_hover_shows_the_payments(at: AppTest) -> None:
+def test_hovering_a_ratio_shows_its_values(at: AppTest) -> None:
+    # 20,000 a month after expenses pays the small loans, not the large.
+    at.number_input(key="init_net_monthly_income").set_value(40_000).run()
     _click(at, 7.0, 5.0)
     curve = _uncapped_curve(
-        Config(home_price=7e6, home_appreciation_rate=0.05)
+        Config(
+            home_price=7e6,
+            home_appreciation_rate=0.05,
+            init_net_monthly_income=40_000,
+        )
     )
-    ok = curve[curve["status"] == Status.OK]
-    ok_points = _curve(at)["data"][1]
-    customdata = ok_points["customdata"]
-    columns = ["loan_amount", "down_payment", "first_monthly_payment"]
-    np.testing.assert_allclose(
-        [row[:3] for row in customdata], ok[columns].to_numpy()
-    )
-    assert [row[3] for row in customdata] == list(ok["status"])
-    for label in ["Down payment", "First monthly payment"]:
-        assert label in ok_points["hovertemplate"]
+    traces = _curve(at)["data"][1:3]
+    for trace, status in zip(traces, [Status.OK, Status.SHORTFALL]):
+        points = curve[curve["status"] == status]
+        assert not points.empty
+        for label, expected in {
+            "Loan-to-value": points["loan_to_value_ratio"] * 100,
+            "Loan": points["loan_amount"],
+            "Down payment": points["down_payment"],
+            "First monthly payment": points["first_monthly_payment"],
+            "Net worth": points["final_net_worth"],
+        }.items():
+            np.testing.assert_allclose(
+                _hover_field(trace, label).astype(float),
+                expected,
+                err_msg=label,
+            )
+        assert list(_hover_field(trace, "Status")) == list(points["status"])
 
 
 def test_the_loan_to_value_axis_is_fixed(at: AppTest) -> None:
