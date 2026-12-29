@@ -79,12 +79,8 @@ assumptions.
 
 ## Open questions
 - What extra information each of the two charts shows.
-- The cell's scenario is always at its best ratio, where there is no
-  shortfall, so its shortfall warning never shows: drop it, or let the
-  user pick the ratio.
 - Where the first monthly payment goes (dropped from the summary; perhaps
   a payments-over-time section).
 - Summary extras: the net worth split into home, investments and
-  remaining loan; the payment after the interest-only period; a shortfall
-  as a sentence instead of a box.
+  remaining loan; the payment after the interest-only period.
 - Whether Streamlit's usage statistics are turned off.

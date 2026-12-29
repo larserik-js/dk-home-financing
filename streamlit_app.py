@@ -135,13 +135,10 @@ except ValidationError as e:
 
 
 def _show_scenario(cfg: Config) -> None:
-    """A scenario's key figures and values over time."""
+    """The key figures and values over time of an affordable scenario."""
     results = calc_results(cfg)
-    if results is None:
-        st.error(
-            "Not affordable: the cash does not cover the down payment and fees."
-        )
-        return
+    # A cell's best ratio is always affordable, and has no shortfall.
+    assert results is not None
 
     loan = results.realkredit_loan
     st.markdown(
@@ -163,13 +160,6 @@ def _show_scenario(cfg: Config) -> None:
         _dkk(results.init_investment),
         help="Cash left after the down payment and loan fees",
     )
-
-    if results.first_shortfall_month is not None:
-        month = results.first_shortfall_month
-        st.warning(
-            f"The monthly funds go negative from month {month} (year"
-            f" {(month - 1) // 12 + 1}); later values are rough."
-        )
 
     # Smaller than the net worth headline, which stays the main finding.
     st.markdown("##### Values over time")
@@ -323,7 +313,7 @@ def _ratio_limit(cap_loan: bool) -> str:
 
 
 def _show_price_appreciation(cfg: Config, cap_loan: bool) -> None:
-    """The heatmap tab: final net worth per home price and appreciation."""
+    """The heatmap: final net worth per home price and appreciation."""
     st.caption(
         "Final net worth for each home price and appreciation rate, at the"
         " loan-to-value ratio with the highest final net worth (the cell"
