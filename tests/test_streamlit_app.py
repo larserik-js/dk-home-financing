@@ -80,8 +80,7 @@ def test_every_sidebar_field_has_its_description_as_help(
     at: AppTest,
 ) -> None:
     for name, field in Config.model_fields.items():
-        # The loan amount's help says it is the max loan (PRD, Inputs;
-        # ADR 0006), which its Config description does not.
+        # The loan amount has its own help text (PRD, Inputs).
         if name in NOT_IN_SIDEBAR | {"loan_amount"}:
             continue
         widget = (
@@ -90,6 +89,14 @@ def test_every_sidebar_field_has_its_description_as_help(
             else at.number_input(key=name)
         )
         assert widget.help == field.description
+
+
+def test_the_loan_amount_help_says_it_caps_the_loans_only_when_ticked(
+    at: AppTest,
+) -> None:
+    help_text = at.number_input(key="loan_amount").help
+    assert "most the household can borrow" in help_text
+    assert re.search(r"caps the loans\b.*\bonly\b.*\bticked\b", help_text)
 
 
 def test_the_heatmap_fields_are_not_in_the_sidebar(at: AppTest) -> None:

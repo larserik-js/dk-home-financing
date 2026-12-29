@@ -21,11 +21,14 @@ assumptions.
 ### Inputs
 - The sidebar holds the household's inputs, one per `Config` field and
   grouped as in the CLI, with rates in percent and every field's
-  description as its help text. Invalid inputs give a message per field.
+  description as its help text, except the loan amount's (below). Invalid
+  inputs give a message per field.
 - The home price and appreciation rate are not sidebar inputs: the
   heatmap varies them.
 - The loan amount is the most the household can borrow. A checkbox,
-  unticked by default, caps the loans at it (ADR 0006).
+  unticked by default, caps the loans at it (ADR 0006). The loan
+  amount's help text says so instead of showing the field's description,
+  which is about a single scenario's loan.
 
 ### Overview: price × appreciation heatmap
 - Ranges for home prices and appreciation rates, set with sliders.
