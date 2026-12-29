@@ -42,6 +42,9 @@ class HomeTaxes(MonthlySequence):
     The ejendomsværdiskat cutoff is per home. It is the base cutoff in
     year 1 and then grows with national home prices once a year.
 
+    The option to defer tax increases as a loan (ejendomsskatteloven,
+    kapitel 8) is not modeled.
+
     Assumed, without a source: the public assessment is 80 % of the
     home value and the land value 60 % of the assessment. Both are taxed
     on 80 % of their value: forsigtighedsprincippet's 20 % reduction
