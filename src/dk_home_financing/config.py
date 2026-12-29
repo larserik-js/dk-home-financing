@@ -18,10 +18,11 @@ class Config(BaseModel):
     """The inputs of one scenario, with their defaults and limits.
 
     Amounts are in DKK and per household (ADR 0003); rates are fractions
-    (0.03 = 3 %). Each field's description states its meaning and its
-    assumptions. Unknown fields and values out of range raise
-    `pydantic.ValidationError`, as does an interest-only period that is
-    not shorter than the years simulated.
+    (0.03 = 3 %). Growth, appreciation and return rates must be above
+    -100 %; the loan rate must be at least 0. Each field's description
+    states its meaning and its assumptions. Unknown fields and values out
+    of range raise `pydantic.ValidationError`, as does an interest-only
+    period that is not shorter than the years simulated.
     """
 
     model_config = ConfigDict(extra="forbid")
