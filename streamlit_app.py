@@ -248,28 +248,30 @@ def _grid_rates(rate_range: tuple[float, float]) -> np.ndarray:
 _MAX_CACHED_CELLS = 20_000
 
 
-def _cell_config(
-    cfg: Config, price: float, rate: float, cap_loan: bool
-) -> Config:
-    """A cell's scenario; its loan amount caps the loan-to-value ratios.
-
-    Uncapped, the loan amount is the realkredit limit of the price, so
-    the sidebar's max loan amount plays no part.
-    """
-    loan = cfg.loan_amount if cap_loan else MAX_LOAN_TO_VALUE_RATIO * price
+def _cell_config(cfg: Config, price: float, rate: float) -> Config:
+    """A cell's scenario, without a loan: the ratios set the loans."""
     return Config.model_validate(
         cfg.model_dump()
         | {
             "home_price": price,
             "home_appreciation_rate": rate,
-            "loan_amount": loan,
+            "loan_amount": 0.0,
         }
     )
 
 
+def _cell_max_loan(cfg: Config, price: float, cap_loan: bool) -> float:
+    """The loan that caps a cell's loan-to-value ratios.
+
+    Uncapped, it is the realkredit limit of the price, so the sidebar's
+    max loan amount plays no part.
+    """
+    return cfg.loan_amount if cap_loan else MAX_LOAN_TO_VALUE_RATIO * price
+
+
 @st.cache_data(show_spinner=False, max_entries=_MAX_CACHED_CELLS)
-def _grid_cell(cell_json: str) -> dict[Hashable, Any]:
-    """One heatmap cell, cached on its scenario.
+def _grid_cell(cell_json: str, max_loan: float) -> dict[Hashable, Any]:
+    """One heatmap cell, cached on its scenario and max loan.
 
     Cached per cell, not per grid: a new range then calculates only the
     cells it has not seen, and narrowing a range calculates none.
@@ -279,6 +281,7 @@ def _grid_cell(cell_json: str) -> dict[Hashable, Any]:
         cfg,
         [cfg.home_price],
         [cfg.home_appreciation_rate],
+        max_loan,
         step=_GRID_RATIO_STEP,
     )
     return cell.iloc[0].to_dict()
@@ -294,9 +297,8 @@ def _price_appreciation_grid(
     with st.spinner("Calculating the grid…"):
         rows = [
             _grid_cell(
-                _cell_config(
-                    cfg, float(price), float(rate), cap_loan
-                ).model_dump_json()
+                _cell_config(cfg, float(price), float(rate)).model_dump_json(),
+                _cell_max_loan(cfg, float(price), cap_loan),
             )
             for price, rate in product(
                 _grid_prices(price_range), _grid_rates(rate_range)
@@ -495,7 +497,7 @@ def _show_cell(cfg: Config, cap_loan: bool, cell: pd.Series | None) -> None:
     rate = float(cell["home_appreciation_rate"])
     ratio = float(cell["best_loan_to_value_ratio"])
     st.subheader(f"Scenario: {_dkk(price)} at {rate:.1%}/year")
-    cell_cfg = _cell_config(cfg, price, rate, cap_loan)
+    cell_cfg = _cell_config(cfg, price, rate)
     # Each plot gets its own full-width row.
     if math.isnan(ratio):
         st.info("This cell has no loan-to-value ratio without a shortfall.")
@@ -509,7 +511,8 @@ def _show_cell(cfg: Config, cap_loan: bool, cell: pd.Series | None) -> None:
                 cell_cfg.model_dump() | {"loan_amount": ratio * price}
             )
         )
-    _show_loan_to_value(cell_cfg, cap_loan)
+    max_loan = _cell_max_loan(cfg, price, cap_loan)
+    _show_loan_to_value(cell_cfg, max_loan, cap_loan)
 
 
 # The loan-to-value curve's colors: the line and its OK points, its
@@ -545,8 +548,8 @@ def _status_bands(
     return bands
 
 
-def _show_loan_to_value(cfg: Config, cap_loan: bool) -> None:
-    """Final net worth per loan-to-value ratio."""
+def _show_loan_to_value(cfg: Config, max_loan: float, cap_loan: bool) -> None:
+    """Final net worth per loan-to-value ratio, up to `max_loan`."""
     st.markdown("##### Net worth per loan-to-value ratio")
     above_loan = " Purple band: above the max loan amount." if cap_loan else ""
     st.caption(
@@ -557,7 +560,7 @@ def _show_loan_to_value(cfg: Config, cap_loan: bool) -> None:
         " funds go negative, so the value is rough. Grey band: the cash"
         " does not cover the down payment and fees." + above_loan
     )
-    df = loan_to_value_curve(cfg, step=_GRID_RATIO_STEP)
+    df = loan_to_value_curve(cfg, max_loan, step=_GRID_RATIO_STEP)
     x = df["loan_to_value_ratio"].to_numpy() * 100
     hover = {
         "hovertemplate": "Loan-to-value: %{x:.1f} %<br>"

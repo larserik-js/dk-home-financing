@@ -339,18 +339,22 @@ def _grid(
 ) -> pd.DataFrame:
     """The heatmap's grid: steps of 0.5M DKK, 1 % and 5 % ratios."""
     base = base or Config()
-    if not cap_loan:
-        # A loan at the realkredit limit of the highest price lets every
-        # cell's ratios reach that limit.
-        loan = MAX_LOAN_TO_VALUE_RATIO * prices.max() * 5e5
-        base = Config.model_validate(base.model_dump() | {"loan_amount": loan})
-    return best_ratio_grid(base, prices * 5e5, rates * 0.01, step=0.05)
+    # Uncapped, a max loan at the realkredit limit of the highest price
+    # lets every cell's ratios reach that limit.
+    max_loan = (
+        base.loan_amount
+        if cap_loan
+        else MAX_LOAN_TO_VALUE_RATIO * prices.max() * 5e5
+    )
+    return best_ratio_grid(
+        base, prices * 5e5, rates * 0.01, max_loan, step=0.05
+    )
 
 
-def _uncapped(**fields: Any) -> Config:
-    """A cell's scenario with the loan box unticked."""
-    loan = MAX_LOAN_TO_VALUE_RATIO * fields["home_price"]
-    return Config(**fields, loan_amount=loan)
+def _uncapped_curve(cfg: Config) -> pd.DataFrame:
+    """A cell's loan-to-value curve with the loan box unticked."""
+    max_loan = MAX_LOAN_TO_VALUE_RATIO * cfg.home_price
+    return loan_to_value_curve(cfg, max_loan, step=0.05)
 
 
 def test_the_loan_cap_is_off_by_default(at: AppTest) -> None:
@@ -578,8 +582,9 @@ def _curve(at: AppTest) -> dict[str, Any]:
 
 def test_a_clicked_cell_shows_its_loan_to_value_curve(at: AppTest) -> None:
     _click(at, 7.0, 5.0)
-    cfg = _uncapped(home_price=7e6, home_appreciation_rate=0.05)
-    curve = loan_to_value_curve(cfg, step=0.05)
+    curve = _uncapped_curve(
+        Config(home_price=7e6, home_appreciation_rate=0.05)
+    )
     ok = curve[curve["status"] == Status.OK]
     best = ok.loc[ok["final_net_worth"].idxmax()]
     # The heatmap's 4 metrics and the scenario's 4; the curve has none.
@@ -641,10 +646,13 @@ def test_the_loan_to_value_curve_marks_shortfalls(at: AppTest) -> None:
     # Income too low to cover any payment: every ratio has a shortfall.
     at.number_input(key="init_net_monthly_income").set_value(0).run()
     _click(at, 7.0, 5.0)
-    cfg = _uncapped(
-        home_price=7e6, home_appreciation_rate=0.05, init_net_monthly_income=0
+    curve = _uncapped_curve(
+        Config(
+            home_price=7e6,
+            home_appreciation_rate=0.05,
+            init_net_monthly_income=0,
+        )
     )
-    curve = loan_to_value_curve(cfg, step=0.05)
     shortfall = curve[curve["status"] == Status.SHORTFALL]
     assert not shortfall.empty
     _, ok_points, shortfall_points = _curve(at)["data"]

@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 import pytest
 from pydantic import ValidationError
 
@@ -18,6 +19,8 @@ from dk_home_financing.sweep import (
 # cash 5.1M, net income 50,000 and living expenses 20,000 a month, home
 # appreciation 7 %, 30 years. The down payment is the price minus the
 # loan, so with 5.1M of cash a 5M loan buys at most about a 10M home.
+# The most the household can borrow (`max_loan`) is not a Config field; the
+# tests of the ratios pass it explicitly.
 
 GRID_COLUMNS = [
     "home_price",
@@ -178,30 +181,28 @@ def test_grid_rejects_a_value_out_of_its_fields_range() -> None:
 
 
 def test_max_ratio_is_the_household_loan_over_the_price() -> None:
-    cfg = Config(home_price=10e6, loan_amount=5e6)
-    assert max_loan_to_value_ratio(cfg) == pytest.approx(0.5)
+    ratio = max_loan_to_value_ratio(home_price=10e6, max_loan=5e6)
+    assert ratio == pytest.approx(0.5)
 
 
 def test_max_ratio_is_capped_at_the_realkredit_limit() -> None:
     # 5M / 5M = 100 %, capped at 80 %.
-    cfg = Config(home_price=5e6, loan_amount=5e6)
-    assert max_loan_to_value_ratio(cfg) == pytest.approx(
-        MAX_LOAN_TO_VALUE_RATIO
-    )
+    ratio = max_loan_to_value_ratio(home_price=5e6, max_loan=5e6)
+    assert ratio == pytest.approx(MAX_LOAN_TO_VALUE_RATIO)
 
 
 # --- loan_to_value_curve --------------------------------------------------------
 
 
 def test_curve_has_the_stated_columns() -> None:
-    curve = loan_to_value_curve(Config(), step=0.25)
+    curve = loan_to_value_curve(Config(), max_loan=5e6, step=0.25)
     assert list(curve.columns) == CURVE_COLUMNS
 
 
 def test_curve_steps_the_ratios_up_to_the_max() -> None:
     # Max 5M / 10M = 0.5, a multiple of the step: it is not repeated.
     curve = loan_to_value_curve(
-        Config(home_price=10e6, loan_amount=5e6), step=0.1
+        Config(home_price=10e6), max_loan=5e6, step=0.1
     )
     np.testing.assert_allclose(
         curve["loan_to_value_ratio"], [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
@@ -209,8 +210,8 @@ def test_curve_steps_the_ratios_up_to_the_max() -> None:
 
 
 def test_curve_steps_by_one_percentage_point_by_default() -> None:
-    # Defaults: max 0.5, step 0.01, so the ratios are 0.00, 0.01, ..., 0.50.
-    curve = loan_to_value_curve(Config())
+    # Max 5M / 10M = 0.5, step 0.01: the ratios are 0.00, 0.01, ..., 0.50.
+    curve = loan_to_value_curve(Config(home_price=10e6), max_loan=5e6)
     np.testing.assert_allclose(
         curve["loan_to_value_ratio"], np.arange(51) / 100
     )
@@ -219,7 +220,7 @@ def test_curve_steps_by_one_percentage_point_by_default() -> None:
 def test_curve_ends_at_a_max_between_steps() -> None:
     # Max 2.55M / 10M = 0.255, between the steps 0.2 and 0.3.
     curve = loan_to_value_curve(
-        Config(home_price=10e6, loan_amount=2.55e6), step=0.1
+        Config(home_price=10e6), max_loan=2.55e6, step=0.1
     )
     np.testing.assert_allclose(
         curve["loan_to_value_ratio"], [0.0, 0.1, 0.2, 0.255]
@@ -229,7 +230,7 @@ def test_curve_ends_at_a_max_between_steps() -> None:
 def test_curve_ends_at_the_realkredit_limit() -> None:
     # The household could borrow 9M, more than 80 % of 7.3M.
     curve = loan_to_value_curve(
-        Config(home_price=7.3e6, loan_amount=9e6), step=0.1
+        Config(home_price=7.3e6), max_loan=9e6, step=0.1
     )
     assert curve["loan_to_value_ratio"].iloc[-1] == pytest.approx(0.8)
 
@@ -237,14 +238,14 @@ def test_curve_ends_at_the_realkredit_limit() -> None:
 def test_curve_has_no_point_above_the_realkredit_limit() -> None:
     # The last point is the limit itself (0.8 * 7.3M), which is allowed.
     curve = loan_to_value_curve(
-        Config(home_price=7.3e6, loan_amount=9e6), step=0.1
+        Config(home_price=7.3e6), max_loan=9e6, step=0.1
     )
     assert Status.ABOVE_LTV_LIMIT not in set(curve["status"])
 
 
 def test_curve_loan_is_the_ratio_times_the_price() -> None:
     curve = loan_to_value_curve(
-        Config(home_price=10e6, loan_amount=5e6), step=0.1
+        Config(home_price=10e6), max_loan=5e6, step=0.1
     )
     np.testing.assert_allclose(
         curve["loan_amount"], curve["loan_to_value_ratio"] * 10e6
@@ -254,8 +255,8 @@ def test_curve_loan_is_the_ratio_times_the_price() -> None:
 def test_curve_values_are_the_base_scenarios_with_each_loan() -> None:
     # Ratios 0, 0.4 and 0.8 of 6M. Each point is the base scenario with
     # the point's loan, so its outcome is final_outcome of that Config.
-    base = Config(home_price=6e6, financial_return_rate=0.05)
-    curve = loan_to_value_curve(base, step=0.4)
+    base = Config(home_price=6e6, financial_return_rate=0.05, loan_amount=3e6)
+    curve = loan_to_value_curve(base, max_loan=5e6, step=0.4)
     assert len(curve) == 3
     for loan, value, status in zip(
         curve["loan_amount"], curve["final_net_worth"], curve["status"]
@@ -269,9 +270,19 @@ def test_curve_values_are_the_base_scenarios_with_each_loan() -> None:
         np.testing.assert_allclose(value, expected_value)
 
 
+def test_curve_does_not_depend_on_the_base_loan() -> None:
+    small, large = (
+        loan_to_value_curve(
+            Config(home_price=10e6, loan_amount=loan), max_loan=5e6, step=0.1
+        )
+        for loan in (1e6, 8e6)
+    )
+    pd.testing.assert_frame_equal(small, large)
+
+
 def test_curve_without_a_loan_has_a_single_ratio() -> None:
     # Max 0 / 10M = 0: the only multiple of the step is 0 itself.
-    curve = loan_to_value_curve(Config(loan_amount=0.0, init_cash=11e6))
+    curve = loan_to_value_curve(Config(init_cash=11e6), max_loan=0.0)
     np.testing.assert_allclose(curve["loan_to_value_ratio"], [0.0])
 
 
@@ -279,14 +290,18 @@ def test_curve_without_a_loan_has_a_single_ratio() -> None:
 
 
 def test_best_ratio_grid_has_the_stated_columns() -> None:
-    grid = best_ratio_grid(Config(), [10e6], [0.05], step=0.25)
+    grid = best_ratio_grid(Config(), [10e6], [0.05], max_loan=5e6, step=0.25)
     assert list(grid.columns) == BEST_RATIO_COLUMNS
 
 
 def test_best_ratio_grid_rows_follow_the_given_prices_then_rates() -> None:
     # Unsorted inputs: the rows keep the given order.
     grid = best_ratio_grid(
-        Config(), [10e6, 8e6], [0.05, 0.03, 0.07], step=0.25
+        Config(),
+        [10e6, 8e6],
+        [0.05, 0.03, 0.07],
+        max_loan=5e6,
+        step=0.25,
     )
     np.testing.assert_allclose(
         grid[["home_price", "home_appreciation_rate"]],
@@ -304,7 +319,7 @@ def test_best_ratio_grid_rows_follow_the_given_prices_then_rates() -> None:
 def test_best_ratio_grid_of_no_prices_is_an_empty_table_with_the_columns() -> (
     None
 ):
-    grid = best_ratio_grid(Config(), [], [0.05])
+    grid = best_ratio_grid(Config(), [], [0.05], max_loan=5e6)
     assert len(grid) == 0
     assert list(grid.columns) == BEST_RATIO_COLUMNS
 
@@ -312,14 +327,16 @@ def test_best_ratio_grid_of_no_prices_is_an_empty_table_with_the_columns() -> (
 def test_best_ratio_grid_rejects_a_value_out_of_its_fields_range() -> None:
     # Config: the home price must be above 0.
     with pytest.raises(ValidationError):
-        best_ratio_grid(Config(), [0.0], [0.05])
+        best_ratio_grid(Config(), [0.0], [0.05], max_loan=5e6)
 
 
 def test_best_ratio_is_the_best_ok_point_of_the_cells_curve() -> None:
     # The cell's curve is the base scenario with the cell's price and rate.
-    grid = best_ratio_grid(Config(), [6e6], [0.03], step=0.05)
+    grid = best_ratio_grid(Config(), [6e6], [0.03], max_loan=5e6, step=0.05)
     curve = loan_to_value_curve(
-        Config(home_price=6e6, home_appreciation_rate=0.03), step=0.05
+        Config(home_price=6e6, home_appreciation_rate=0.03, loan_amount=3e6),
+        max_loan=5e6,
+        step=0.05,
     )
     ok_points = [
         (value, ratio)
@@ -342,16 +359,16 @@ def test_best_ratio_skips_a_shortfall_with_a_higher_value() -> None:
     # with a higher (rough) net worth than every OK ratio.
     base = Config(
         home_price=6e6,
-        loan_amount=4.8e6,
+        loan_amount=3e6,
         init_cash=6e6,
         init_net_monthly_income=35_000,
     )
-    curve = loan_to_value_curve(base, step=0.2)
+    curve = loan_to_value_curve(base, max_loan=4.8e6, step=0.2)
     is_ok = curve["status"] == Status.OK
     is_shortfall = curve["status"] == Status.SHORTFALL
     best_ok = curve[is_ok]["final_net_worth"].max()
     assert curve[is_shortfall]["final_net_worth"].max() > best_ok
-    grid = best_ratio_grid(base, [6e6], [0.07], step=0.2)
+    grid = best_ratio_grid(base, [6e6], [0.07], max_loan=4.8e6, step=0.2)
     row = grid.iloc[0]
     assert row["status"] == Status.OK
     assert row["final_net_worth"] == pytest.approx(best_ok)
@@ -362,7 +379,7 @@ def test_best_ratio_of_a_cell_with_only_shortfalls_is_a_shortfall() -> None:
     # (5M) within the 5.1M of cash, and 25,000 of income cannot pay its
     # loan. Affordable, but no OK ratio: SHORTFALL, NaN values.
     base = Config(init_net_monthly_income=25_000)
-    grid = best_ratio_grid(base, [10e6], [0.07], step=0.125)
+    grid = best_ratio_grid(base, [10e6], [0.07], max_loan=5e6, step=0.125)
     row = grid.iloc[0]
     assert row["status"] == Status.SHORTFALL
     assert np.isnan(row["best_loan_to_value_ratio"])
@@ -372,7 +389,7 @@ def test_best_ratio_of_a_cell_with_only_shortfalls_is_a_shortfall() -> None:
 def test_best_ratio_of_a_home_beyond_reach_is_unaffordable() -> None:
     # 13M: even the full 5M loan leaves an 8M down payment, above the
     # 5.1M of cash. No ratio is affordable: UNAFFORDABLE, NaN values.
-    grid = best_ratio_grid(Config(), [13e6], [0.07], step=0.125)
+    grid = best_ratio_grid(Config(), [13e6], [0.07], max_loan=5e6, step=0.125)
     row = grid.iloc[0]
     assert row["status"] == Status.UNAFFORDABLE
     assert np.isnan(row["best_loan_to_value_ratio"])

@@ -93,26 +93,30 @@ def price_appreciation_grid(
     return pd.DataFrame(rows, columns=columns)
 
 
-def max_loan_to_value_ratio(cfg: Config) -> float:
+def max_loan_to_value_ratio(home_price: float, max_loan: float) -> float:
     """The highest ratio the household can choose for the home.
 
-    `cfg.loan_amount` is the most the household can borrow; the
-    realkredit limit caps the ratio further.
+    `max_loan` is the most the household can borrow; the realkredit limit
+    caps the ratio further.
     """
-    return min(MAX_LOAN_TO_VALUE_RATIO, cfg.loan_amount / cfg.home_price)
+    return min(MAX_LOAN_TO_VALUE_RATIO, max_loan / home_price)
 
 
-def loan_to_value_curve(base: Config, step: float = 0.01) -> pd.DataFrame:
+def loan_to_value_curve(
+    base: Config, max_loan: float, step: float = 0.01
+) -> pd.DataFrame:
     """Final net worth per loan-to-value ratio for the base scenario.
 
     The ratios are the multiples of `step` from 0 up to
     `max_loan_to_value_ratio`, plus that maximum itself (the household's
-    full loan); the loan is the ratio times the home price. `step` must be
-    positive. Returns one row per ratio, in increasing order, with the
-    columns loan_to_value_ratio, loan_amount, final_net_worth and status.
+    full loan, `max_loan`, unless the realkredit limit is lower). The loan
+    is the ratio times the home price and replaces `base.loan_amount`,
+    which plays no part. `step` must be positive. Returns one row per
+    ratio, in increasing order, with the columns loan_to_value_ratio,
+    loan_amount, final_net_worth and status.
     """
     base_fields = base.model_dump()
-    max_ratio = max_loan_to_value_ratio(base)
+    max_ratio = max_loan_to_value_ratio(base.home_price, max_loan)
     ratios = np.arange(math.floor(max_ratio / step) + 1) * step
     if not math.isclose(ratios[-1], max_ratio):
         ratios = np.append(ratios, max_ratio)
@@ -136,25 +140,29 @@ def best_ratio_grid(
     base: Config,
     home_prices: Iterable[float],
     appreciation_rates: Iterable[float],
+    max_loan: float,
     step: float = 0.01,
 ) -> pd.DataFrame:
     """The best loan-to-value ratio per home price and appreciation rate.
 
-    Each cell runs `loan_to_value_curve` and picks the ratio with the
-    highest final net worth among the OK scenarios (shortfall values are
-    too rough to compare). Returns one row per combination, with the
-    columns home_price, home_appreciation_rate, best_loan_to_value_ratio,
-    final_net_worth and status: OK if a ratio was found; otherwise NaN,
-    with SHORTFALL if some ratio is affordable, else UNAFFORDABLE. The
-    rows are ordered as in `price_appreciation_grid`.
+    Each cell runs `loan_to_value_curve` with `max_loan`, the most the
+    household can borrow, and picks the ratio with the highest final net
+    worth among the OK scenarios (shortfall values are too rough to
+    compare); `base.loan_amount` plays no part. Returns one row per
+    combination, with the columns home_price, home_appreciation_rate,
+    best_loan_to_value_ratio, final_net_worth and status: OK if a ratio
+    was found; otherwise NaN, with SHORTFALL if some ratio is affordable,
+    else UNAFFORDABLE. The rows are ordered as in
+    `price_appreciation_grid`.
     """
-    base_fields = base.model_dump()
+    # The curve sets the loans.
+    base_fields = base.model_dump() | {"loan_amount": 0.0}
     rows = []
     for price, rate in product(home_prices, appreciation_rates):
         cfg = Config.model_validate(
             base_fields | {"home_price": price, "home_appreciation_rate": rate}
         )
-        curve = loan_to_value_curve(cfg, step)
+        curve = loan_to_value_curve(cfg, max_loan, step)
         ok = curve[curve["status"] == Status.OK]
         if not ok.empty:
             best = ok.loc[ok["final_net_worth"].idxmax()]
