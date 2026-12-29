@@ -35,6 +35,8 @@ assumptions.
 - One cell per price and rate, colored by the final net worth at the
   cell's best loan-to-value ratio, which is the cell's text. Cells where
   no ratio is possible without a monthly shortfall stay blank.
+- Cells are 0.5M DKK and 1 %/year apart, and the ratios run in steps of
+  5 %: coarse enough to appear within about a second.
 - The highest net worth for each appreciation rate is marked, and the
   overall best cell is stated as metrics (net worth, price, appreciation,
   ratio).
