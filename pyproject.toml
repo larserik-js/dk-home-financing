@@ -7,14 +7,10 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
-    "bs4>=0.0.2",
-    "fastparquet>=2025.12.0",
     "matplotlib>=3.10.8",
     "numpy>=2.3.5",
     "pandas>=2.3.3",
-    "platformdirs>=4.5.1",
     "pydantic>=2.14.4",
-    "requests>=2.34.2",
 ]
 
 [project.scripts]
@@ -66,9 +62,6 @@ check_untyped_defs = true
 # Plotly ships no type hints.
 module = ["plotly.*"]
 ignore_missing_imports = true
-
-[tool.pytest.ini_options]
-pythonpath = ["scripts"]
 
 [tool.coverage.run]
 # Branch coverage of the library and the app. The research scripts are

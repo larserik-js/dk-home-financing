@@ -5,10 +5,9 @@
 
 ## Context
 Values grew continuously with `exp(r * t)`, so a configured 7 % gave about
-7.25 % a year. Historical returns, such as the geometric yearly averages
-from `scripts/real_estate_returns.py`, are effective annual rates, so they
-would have been overstated. Mortgage rates, however, are quoted as nominal
-annual rates.
+7.25 % a year. Historical returns, such as geometric yearly averages of
+home prices, are effective annual rates, so they would have been
+overstated. Mortgage rates, however, are quoted as nominal annual rates.
 
 ## Decision
 Every `Config` rate is an effective annual rate, except

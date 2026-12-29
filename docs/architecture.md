@@ -40,9 +40,8 @@ config  <-  parts  <-  scenario  <-  sweep, plotting, cli, app
   input types of `Config`, shared by the CLI and the app. UI-free.
 - **Presentation**: `plotting.plot` (matplotlib), `cli.py`, and
   `streamlit_app.py` (a script, so absolute imports).
-- `scripts/real_estate_returns.py` is a self-contained Boliga scraper with
-  a parquet cache in the user cache directory. Generated files go to
-  `outputs/` (gitignored) via `output.OutputManager`.
+- **Research scripts** (`scripts/`): generated files go to `outputs/`
+  (gitignored) via `output.OutputManager`.
 
 ## Time series
 `sequences.py`: `MonthlySequence`, `YearlySequence` and `TotalValues`
