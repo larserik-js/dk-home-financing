@@ -99,6 +99,10 @@ def _plot_and_format(ax: Axes, artists: list[_Artist]) -> None:
 def plot(results: Results) -> Figure:
     """Plot the home, investment, loan and total values over the years.
 
+    All lines share one axes, with years on the x-axis and DKK on the
+    y-axis. The legend names them "Home value", "Net investment value",
+    "Loan value" and "Total value".
+
     Each line's first and last values are labeled; a dashed line marks
     the first shortfall, if any. The figure is not registered with
     pyplot, so nothing needs to close it.

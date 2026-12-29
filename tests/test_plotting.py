@@ -2,6 +2,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 from matplotlib.figure import Figure
+from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
 from matplotlib.text import Annotation
 
@@ -11,13 +12,14 @@ from dk_home_financing.scenario import Results, calc_results
 from dk_home_financing.sequences import PointSequence
 
 # plot: "Plot the home, investment, loan and total values over the years."
-# The Results fields of those four values.
-VALUE_SEQUENCES = [
-    "home_values",
-    "net_investment_values",
-    "amortized_loan",
-    "total_values",
-]
+# The Results fields of those four values, and their names in the legend.
+LEGEND_NAMES = {
+    "home_values": "Home value",
+    "net_investment_values": "Net investment value",
+    "amortized_loan": "Loan value",
+    "total_values": "Total value",
+}
+VALUE_SEQUENCES = list(LEGEND_NAMES)
 
 
 def _results(cfg: Config) -> Results:
@@ -45,6 +47,27 @@ def shortfall_results() -> Results:
 
 def _lines(fig: Figure) -> list[Line2D]:
     return [line for ax in fig.axes for line in ax.get_lines()]
+
+
+def _legend(fig: Figure) -> Legend:
+    legend = fig.axes[0].get_legend()
+    assert legend is not None
+    return legend
+
+
+def _legend_names(fig: Figure) -> list[str]:
+    return [text.get_text() for text in _legend(fig).get_texts()]
+
+
+def _lines_named(fig: Figure, name: str) -> list[Line2D]:
+    # The lines a reader finds by the name: those drawn in the color shown
+    # next to it in the legend.
+    legend = _legend(fig)
+    handle = legend.legend_handles[_legend_names(fig).index(name)]
+    assert isinstance(handle, Line2D)
+    return [
+        line for line in _lines(fig) if line.get_color() == handle.get_color()
+    ]
 
 
 def _annotations(fig: Figure) -> list[Annotation]:
@@ -85,36 +108,41 @@ def test_plot_leaves_no_figure_open_in_pyplot(results: Results) -> None:
     assert plt.get_fignums() == fignums_before
 
 
-def test_plot_returns_a_figure_with_one_axes(results: Results) -> None:
-    # Spec missing: plot's docstring does not say that all lines share one
-    # axes. Kept until the spec states it, then replaced from it.
+def test_plot_draws_all_lines_on_one_axes(results: Results) -> None:
+    # plot: "All lines share one axes".
     assert len(plot(results).axes) == 1
+
+
+def test_plot_has_years_on_the_x_axis_and_dkk_on_the_y_axis(
+    results: Results,
+) -> None:
+    # Only the unit is specified, not the labels' full wording.
+    ax = plot(results).axes[0]
+    assert "year" in ax.get_xlabel().lower()
+    assert "DKK" in ax.get_ylabel()
 
 
 # --- The value lines ---------------------------------------------------------
 
 
 @pytest.mark.parametrize("name", VALUE_SEQUENCES)
-def test_plot_draws_each_value_over_its_time_points_in_years(
+def test_plot_draws_each_value_under_its_own_name_in_the_legend(
     results: Results, name: str
 ) -> None:
-    # One line per value, its x the sequence's time points (in years) and
+    # One line per name, its x the sequence's time points (in years) and
     # its y the sequence's values.
-    seq = getattr(results, name)
-    drawn = [line for line in _lines(plot(results)) if _draws(line, seq)]
-    assert len(drawn) == 1
+    named = _lines_named(plot(results), LEGEND_NAMES[name])
+    assert len(named) == 1
+    assert _draws(named[0], getattr(results, name))
 
 
-def test_plot_draws_one_line_per_value_sequence(results: Results) -> None:
-    # Spec missing: plot's docstring names the four values but not their
-    # legend labels. Kept until the spec states them, then replaced.
-    labels = [line.get_label() for line in _lines(plot(results))]
-    assert labels == [
-        "Home value",
-        "Net investment value",
-        "Loan value",
-        "Total value",
-    ]
+def test_plot_names_only_the_four_values_without_a_shortfall(
+    results: Results,
+) -> None:
+    # The order of the entries is not specified.
+    assert sorted(_legend_names(plot(results))) == sorted(
+        LEGEND_NAMES.values()
+    )
 
 
 @pytest.mark.parametrize("name", VALUE_SEQUENCES)
