@@ -70,9 +70,8 @@ ones, so rely on the task and the files, not on earlier runs.
   is implemented in the main session.
 
 ## Boundaries
-- Edit only files in `tests/`. Never edit `src/`, `scripts/`,
-  `streamlit_app.py`, docs or configuration: propose such changes in the
-  report.
+- Edit only files in `tests/`. Never edit `src/`, `streamlit_app.py`, docs or
+  configuration: propose such changes in the report.
 - No git writes (no add, commit, branch or stash). Read-only git commands
   are fine.
 - One test module per run, then stop.

@@ -13,13 +13,10 @@ Dependencies are managed with `uv` (Python 3.12).
 - Single test: `uv run pytest tests/test_tax.py::test_name`
 - Lint: `uv run ruff check .`
 - Format: `uv run ruff format .` (line length 79, double quotes)
-- Type check: `uv run mypy` (checks `src`, `scripts`, `tests` and
-  `streamlit_app.py`)
+- Type check: `uv run mypy` (checks `src`, `tests` and `streamlit_app.py`)
 - Run the CLI: `uv run homefin --help` (`dk_home_financing.cli`).
 - Run the web app: `uv run streamlit run streamlit_app.py` (needs the
   `app` extra; Streamlit reruns the script on every interaction).
-- Run a script: `uv run python scripts/final_portfolio_vals.py` — run from
-  the repo root (scripts write to `outputs/` with relative paths).
 
 ## Architecture
 

@@ -65,15 +65,6 @@ folder; it opens at http://localhost:8501:
 uv run streamlit run streamlit_app.py
 ```
 
-## Research scripts
-Run these from the project root folder, since they write their results
-to `outputs/`:
-
-| Script | Description |
-|---|---|
-| `final_portfolio_vals.py` | Compares final portfolio values of home financing scenarios across loan amounts and home prices. |
-| `monthly_payments.py` | Monthly loan payments for a range of loan amounts and interest rates. |
-
 ## Meta
 Lars Erik J. Skjegstad - lars_erik_skjegstad@hotmail.com
 

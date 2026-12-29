@@ -1,4 +1,4 @@
-"""Paths for the files the research scripts write."""
+"""Paths for the files `homefin` writes."""
 
 from pathlib import Path
 

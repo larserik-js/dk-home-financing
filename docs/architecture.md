@@ -3,10 +3,9 @@
 ## Overview
 A library, `dk_home_financing` in `src/`, models a Danish home purchase
 over a number of years: a realkredit loan, the home's value and taxes, the
-household's monthly cash flow, and investing what is left each month. Three
-front ends use it: the `homefin` CLI, the Streamlit web app
-`streamlit_app.py` at the repo root, and the research scripts in
-`scripts/`.
+household's monthly cash flow, and investing what is left each month. Two
+front ends use it: the `homefin` CLI and the Streamlit web app
+`streamlit_app.py` at the repo root.
 
 The public API, exported from `__init__.py`, is `Config`, `calc_results`,
 `Results` and `plot`. Danish terms in names are intentional.
@@ -40,8 +39,6 @@ config  <-  parts  <-  scenario  <-  sweep, plotting, cli, app
   input types of `Config`, shared by the CLI and the app. UI-free.
 - **Presentation**: `plotting.plot` (matplotlib), `cli.py`, and
   `streamlit_app.py` (a script, so absolute imports).
-- **Research scripts** (`scripts/`): generated files go to `outputs/`
-  (gitignored) via `output.OutputManager`.
 
 ## Time series
 `sequences.py`: `MonthlySequence`, `YearlySequence` and `TotalValues`

@@ -52,7 +52,7 @@ dev = [
 ]
 
 [tool.mypy]
-files = ["src", "scripts", "tests", "streamlit_app.py"]
+files = ["src", "tests", "streamlit_app.py"]
 plugins = ["pydantic.mypy"]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
@@ -64,12 +64,10 @@ module = ["plotly.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
-# Branch coverage of the library and the app. The research scripts are
-# omitted until they become library modules: their low coverage would
-# hide a drop in the library.
+# Branch coverage of the library and the app.
 branch = true
 source = ["."]
-omit = ["tests/*", ".venv/*", "scripts/*"]
+omit = ["tests/*", ".venv/*"]
 
 [tool.coverage.report]
 exclude_also = ["@abstractmethod"]
