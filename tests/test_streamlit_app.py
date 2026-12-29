@@ -12,10 +12,9 @@ from streamlit.testing.v1 import AppTest
 from streamlit.testing.v1.element_tree import Subheader, Widget
 
 from dk_home_financing import sweep
-from dk_home_financing.config import Config
+from dk_home_financing.config import MAX_LOAN_TO_VALUE_RATIO, Config
 from dk_home_financing.scenario import calc_results
 from dk_home_financing.sweep import (
-    MAX_LOAN_TO_VALUE_RATIO,
     Status,
     best_ratio_grid,
     loan_to_value_curve,
@@ -388,6 +387,27 @@ def test_the_max_loan_amount_caps_the_heatmap_only_when_ticked(
     assert metrics["At loan-to-value"] == (
         f"{best['best_loan_to_value_ratio']:.0%}"
     )
+
+
+def test_the_max_loan_amount_may_be_above_80_percent_of_the_prices(
+    at: AppTest,
+) -> None:
+    # 20M is twice the default home price of 10M (PRD, Inputs: the most
+    # the household can borrow, not a scenario's loan).
+    at.checkbox(key="cap_loan").check()
+    at.number_input(key="loan_amount").set_value(20e6).run()
+    assert not at.exception
+    assert not at.error
+
+
+def test_a_negative_max_loan_amount_is_reported_with_its_label(
+    at: AppTest,
+) -> None:
+    at.number_input(key="loan_amount").set_value(-1).run()
+    assert not at.exception
+    assert _errors(at) == [
+        "Max loan amount (DKK): Input should be greater than or equal to 0"
+    ]
 
 
 def test_the_heatmap_states_the_highest_net_worth(at: AppTest) -> None:

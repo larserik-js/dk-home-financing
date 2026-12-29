@@ -3,10 +3,9 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from dk_home_financing.config import Config
+from dk_home_financing.config import MAX_LOAN_TO_VALUE_RATIO, Config
 from dk_home_financing.scenario import Results, calc_results
 from dk_home_financing.sweep import (
-    MAX_LOAN_TO_VALUE_RATIO,
     Status,
     best_ratio_grid,
     final_outcome,
@@ -49,15 +48,6 @@ def _results(cfg: Config) -> Results:
     return results
 
 
-# --- The realkredit limit -----------------------------------------------------
-
-
-def test_realkredit_limit_is_80_percent_of_the_price() -> None:
-    # Module: realkredit loans may not exceed 80 % of the price
-    # (docs/prd/app.md: "the 80 % realkredit limit").
-    assert MAX_LOAN_TO_VALUE_RATIO == pytest.approx(0.8)
-
-
 # --- final_outcome --------------------------------------------------------------
 
 
@@ -67,26 +57,6 @@ def test_final_outcome_of_an_ok_scenario_is_its_final_net_worth() -> None:
     assert status == Status.OK
     # The value is defined as the scenario's final net worth.
     assert value == pytest.approx(_results(cfg).final_net_worth)
-
-
-def test_a_loan_above_80_percent_of_the_price_is_not_possible() -> None:
-    # 5M / 6M = 83 %; 2M of cash covers the 1M down payment, so only the
-    # limit stops the purchase.
-    value, status = final_outcome(
-        Config(home_price=6e6, loan_amount=5e6, init_cash=2e6)
-    )
-    assert status == Status.ABOVE_LTV_LIMIT
-    assert np.isnan(value)
-
-
-def test_the_realkredit_limit_is_checked_before_the_cash() -> None:
-    # 5M / 6M = 83 %, and 0.5M of cash does not cover the 1M down payment:
-    # both stop the purchase, and the limit is reported.
-    value, status = final_outcome(
-        Config(home_price=6e6, loan_amount=5e6, init_cash=0.5e6)
-    )
-    assert status == Status.ABOVE_LTV_LIMIT
-    assert np.isnan(value)
 
 
 def test_a_loan_of_exactly_80_percent_of_the_price_is_possible() -> None:
@@ -169,6 +139,23 @@ def test_grid_marks_cells_the_household_cannot_buy() -> None:
         10e6: Status.OK,
         13e6: Status.UNAFFORDABLE,
     }
+
+
+def test_grid_checks_the_realkredit_limit_before_the_cash() -> None:
+    # 5M / 6M = 83 %, and 0.5M of cash does not cover the 1M down payment:
+    # both stop the purchase, and the limit is reported.
+    df = price_appreciation_grid(Config(init_cash=0.5e6), [6e6], [0.05])
+    assert df["status"].iloc[0] == Status.ABOVE_LTV_LIMIT
+    assert np.isnan(df["final_net_worth"].iloc[0])
+
+
+def test_grid_rejects_an_invalid_rate_also_above_the_realkredit_limit() -> (
+    None
+):
+    # Config: the appreciation rate must be above -100 %. The 5M loan is
+    # 83 % of 6M, which on its own would only mark the cell.
+    with pytest.raises(ValidationError):
+        price_appreciation_grid(Config(), [6e6], [-1.0])
 
 
 def test_grid_rejects_a_value_out_of_its_fields_range() -> None:

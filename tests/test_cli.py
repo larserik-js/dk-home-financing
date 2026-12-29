@@ -172,6 +172,17 @@ def test_inconsistent_values_exit_with_the_validator_message(
     )
 
 
+def test_a_loan_above_the_realkredit_limit_exits_with_the_largest_loan(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # The default 5M loan is 83 % of 6M; the limit is 0.8 * 6M = 4.8M.
+    code, err = _exit_code_and_err(["-p", "6000000"], capsys)
+    assert code == 2
+    assert "80%" in err
+    assert "4,800,000 DKK" in err
+    assert "Traceback" not in err
+
+
 def test_rate_limits_are_reported_in_percent(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

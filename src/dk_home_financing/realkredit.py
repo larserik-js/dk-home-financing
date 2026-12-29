@@ -104,9 +104,9 @@ class RealkreditLoanFees:
 class RealkreditLoan:
     """A realkredit loan of `loan_amount` on a home of `home_price`.
 
+    The loan is at most 80 % of the price; `Config` rejects larger ones.
     Bidrag is the average of the bracket rates, weighted by the share of
-    the loan in each loan-to-value bracket; a share above 80 % carries
-    no bidrag. A zero loan has no bidrag.
+    the loan in each loan-to-value bracket. A zero loan has no bidrag.
     """
 
     def __init__(

@@ -28,7 +28,8 @@ assumptions.
 - The loan amount is the most the household can borrow. A checkbox,
   unticked by default, caps the loans at it (ADR 0006). The loan
   amount's help text says so instead of showing the field's description,
-  which is about a single scenario's loan.
+  which is about a single scenario's loan. Any amount from 0 up is
+  accepted, also one above 80 % of the prices shown.
 
 ### Overview: price × appreciation heatmap
 - Ranges for home prices and appreciation rates, set with sliders.

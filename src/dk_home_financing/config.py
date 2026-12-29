@@ -1,5 +1,6 @@
 """Scenario inputs, validated with Pydantic."""
 
+import math
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -9,9 +10,22 @@ from pydantic.json_schema import JsonDict
 # Effective rates must stay above -100 %.
 _RATE_FLOOR = -1.0
 
+# Realkredit loans for owner-occupied homes may not exceed 80 % of the
+# price; above that, buyers need a bank loan, which is not modeled.
+MAX_LOAN_TO_VALUE_RATIO = 0.8
+
 # Marks the fields that hold rates as fractions (0.03 = 3 %), so user
 # interfaces can show and accept them in percent.
 FRACTION: JsonDict = {"unit": "fraction"}
+
+
+def exceeds_loan_limit(loan_amount: float, home_price: float) -> bool:
+    """Whether the loan is above `MAX_LOAN_TO_VALUE_RATIO` of the price.
+
+    A loan of exactly the limit is not above it, despite float error.
+    """
+    max_loan = MAX_LOAN_TO_VALUE_RATIO * home_price
+    return loan_amount > max_loan and not math.isclose(loan_amount, max_loan)
 
 
 class Config(BaseModel):
@@ -21,8 +35,9 @@ class Config(BaseModel):
     (0.03 = 3 %). Growth, appreciation and return rates must be above
     -100 %; the loan rate must be at least 0. Each field's description
     states its meaning and its assumptions. Unknown fields and values out
-    of range raise `pydantic.ValidationError`, as does an interest-only
-    period that is not shorter than the years simulated.
+    of range raise `pydantic.ValidationError`, as do an interest-only
+    period that is not shorter than the years simulated and a loan above
+    80 % of the home price, the realkredit limit.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -56,7 +71,11 @@ class Config(BaseModel):
         " applied once a year. The default is an assumption anchored to the"
         " ECB's inflation target (the krone is pegged to the euro)",
     )
-    loan_amount: float = Field(5e6, ge=0, description="The loan amount")
+    loan_amount: float = Field(
+        5e6,
+        ge=0,
+        description="The loan amount (at most 80 % of the home price)",
+    )
     n_years: int = Field(
         30,
         ge=1,
@@ -117,5 +136,15 @@ class Config(BaseModel):
             raise ValueError(
                 "the interest-only period must be shorter than the years"
                 " simulated"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _check_loan_limit(self) -> Self:
+        if exceeds_loan_limit(self.loan_amount, self.home_price):
+            max_loan = MAX_LOAN_TO_VALUE_RATIO * self.home_price
+            raise ValueError(
+                f"the loan must be at most {MAX_LOAN_TO_VALUE_RATIO:.0%} of"
+                f" the home price ({max_loan:,.0f} DKK)"
             )
         return self

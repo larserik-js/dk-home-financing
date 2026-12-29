@@ -17,8 +17,8 @@ import streamlit as st
 from pydantic import ValidationError
 
 from dk_home_financing import Config, Results, calc_results
+from dk_home_financing.config import MAX_LOAN_TO_VALUE_RATIO
 from dk_home_financing.sweep import (
-    MAX_LOAN_TO_VALUE_RATIO,
     Status,
     best_ratio_grid,
     loan_to_value_curve,
@@ -123,8 +123,18 @@ for group, names in FIELD_GROUPS.items():
                 " its price.",
             )
 
+# In the app, loan_amount is the most the household can borrow, which may
+# be above 80 % of a home's price; Config rejects that for a scenario's
+# loan. The heatmap sets the price per cell, so the price here only has to
+# fit the max loan.
+max_loan = values["loan_amount"]
+assert isinstance(max_loan, float)  # What its number input returns.
+fitting_price = max(
+    Config.model_fields["home_price"].default,
+    max_loan / MAX_LOAN_TO_VALUE_RATIO,
+)
 try:
-    cfg = Config.model_validate(values)
+    cfg = Config.model_validate(values | {"home_price": fitting_price})
 except ValidationError as e:
     for error in e.errors(include_url=False):
         loc = error["loc"]

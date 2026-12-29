@@ -15,12 +15,8 @@ from itertools import product
 import numpy as np
 import pandas as pd
 
-from .config import Config
+from .config import MAX_LOAN_TO_VALUE_RATIO, Config, exceeds_loan_limit
 from .scenario import calc_results
-
-# Realkredit loans for owner-occupied homes may not exceed 80 % of the
-# price; above that, buyers need a bank loan, which is not modeled.
-MAX_LOAN_TO_VALUE_RATIO = 0.8
 
 
 class Status(StrEnum):
@@ -36,22 +32,29 @@ class Status(StrEnum):
 
 
 def final_outcome(cfg: Config) -> tuple[float, Status]:
-    """The final net worth (NaN if the purchase is not possible).
-
-    The realkredit limit is checked first: a loan above it gives
-    ABOVE_LTV_LIMIT, also when the cash would not cover the purchase.
-    """
-    max_loan = MAX_LOAN_TO_VALUE_RATIO * cfg.home_price
-    if cfg.loan_amount > max_loan and not math.isclose(
-        cfg.loan_amount, max_loan
-    ):
-        return np.nan, Status.ABOVE_LTV_LIMIT
+    """The final net worth (NaN if the cash does not cover the purchase)."""
     results = calc_results(cfg)
     if results is None:
         return np.nan, Status.UNAFFORDABLE
     if results.first_shortfall_month is not None:
         return results.final_net_worth, Status.SHORTFALL
     return results.final_net_worth, Status.OK
+
+
+def _grid_outcome(
+    base: Config, cell: dict[str, float]
+) -> tuple[float, Status]:
+    """`final_outcome` of `base` with the cell's fields, if it can exist.
+
+    `Config` rejects a loan above the limit, so the cell's other fields
+    are validated without the loan first.
+    """
+    # model_validate, not model_copy: model_copy skips validation.
+    fields = base.model_dump() | cell
+    no_loan = Config.model_validate(fields | {"loan_amount": 0.0})
+    if exceeds_loan_limit(base.loan_amount, no_loan.home_price):
+        return np.nan, Status.ABOVE_LTV_LIMIT
+    return final_outcome(Config.model_validate(fields))
 
 
 def price_appreciation_grid(
@@ -66,15 +69,14 @@ def price_appreciation_grid(
     the columns home_price, home_appreciation_rate, final_net_worth and
     status. The rows follow the given order of the prices and, within
     each price, of the rates.
+
+    A price for which the loan is above the realkredit limit gives NaN
+    and ABOVE_LTV_LIMIT, also when the cash would not cover the purchase.
     """
-    base_fields = base.model_dump()
     rows = []
     for price, rate in product(home_prices, appreciation_rates):
-        # model_validate, not model_copy: model_copy skips validation.
-        cfg = Config.model_validate(
-            base_fields | {"home_price": price, "home_appreciation_rate": rate}
-        )
-        value, status = final_outcome(cfg)
+        cell = {"home_price": price, "home_appreciation_rate": rate}
+        value, status = _grid_outcome(base, cell)
         rows.append(
             {
                 "home_price": price,

@@ -71,18 +71,6 @@ def test_bidrag_does_not_depend_on_the_nominal_rate() -> None:
     )
 
 
-@pytest.mark.parametrize("loan_to_value_ratio", [0.9, 1.0])
-def test_a_share_above_80_percent_carries_no_bidrag(
-    loan_to_value_ratio: float,
-) -> None:
-    # Above 80 % the brackets hold the same amounts as at exactly 80 %,
-    # and the extra share has rate 0. The weighted average therefore
-    # equals the 80 % bidrag times 0.8 / ratio, e.g. 0.8 / 0.9 at 90 %.
-    bidrag_at_80 = _bidrag(0.8 * HOME_PRICE)
-    bidrag = _bidrag(loan_to_value_ratio * HOME_PRICE)
-    assert bidrag == pytest.approx(bidrag_at_80 * 0.8 / loan_to_value_ratio)
-
-
 def test_a_zero_loan_has_no_bidrag() -> None:
     # RealkreditLoan docstring: "A zero loan has no bidrag."
     loan = RealkreditLoan(0.0, HOME_PRICE, NOMINAL_RATE)

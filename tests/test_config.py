@@ -3,7 +3,12 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from dk_home_financing.config import FRACTION, Config
+from dk_home_financing.config import (
+    FRACTION,
+    MAX_LOAN_TO_VALUE_RATIO,
+    Config,
+    exceeds_loan_limit,
+)
 
 # Rate fields: every Config field whose name ends in "_rate" (the
 # architecture's "rate fields", marked with FRACTION).
@@ -150,6 +155,43 @@ def test_interest_only_period_not_shorter_than_simulation_is_rejected(
         ValidationError, match="interest-only period must be shorter"
     ):
         Config(n_years=10, interest_only_years=interest_only_years)
+
+
+def test_realkredit_limit_is_80_percent_of_the_price() -> None:
+    # Config docstring: "80 % of the home price, the realkredit limit".
+    assert MAX_LOAN_TO_VALUE_RATIO == pytest.approx(0.8)
+
+
+# 80 % of 10M is 8M.
+@pytest.mark.parametrize(
+    "loan_amount",
+    [
+        pytest.param(8_000_001.0, id="just above the limit"),
+        pytest.param(11e6, id="above the price"),
+    ],
+)
+def test_a_loan_above_80_percent_of_the_price_is_rejected(
+    loan_amount: float,
+) -> None:
+    with pytest.raises(ValidationError, match="80%"):
+        Config(home_price=10e6, loan_amount=loan_amount)
+
+
+@pytest.mark.parametrize(
+    ("home_price", "loan_amount"),
+    [
+        pytest.param(10e6, 8e6, id="exact product"),
+        # 0.8 * 5,000,000.85 = 4,000,000.68, but as floats the product
+        # is just below the loan.
+        pytest.param(5_000_000.85, 4_000_000.68, id="float error"),
+    ],
+)
+def test_a_loan_of_exactly_80_percent_of_the_price_is_accepted(
+    home_price: float, loan_amount: float
+) -> None:
+    assert not exceeds_loan_limit(loan_amount, home_price)
+    cfg = Config(home_price=home_price, loan_amount=loan_amount)
+    assert cfg.loan_amount == pytest.approx(loan_amount)
 
 
 # --- Unknown fields ---------------------------------------------------------

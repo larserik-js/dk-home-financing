@@ -47,7 +47,8 @@ $ uv run homefin -p 6000000 -l 4800000 --cash 1500000 -o plots
 Saved plot to plots/home_financing.pdf.
 ```
 
-Invalid values are reported per option, with exit code 2:
+Invalid values are reported per option, or as one message when options
+conflict, with exit code 2:
 ```console
 $ uv run homefin -p 0
 usage: homefin [-h] [-o DIR] [-p PRICE] [-a PCT] [--cash CASH]
