@@ -43,7 +43,7 @@ $ uv run homefin -p 6000000 -l 4800000 --cash 1500000 -o plots
 - Invest 236343.75 DKK (available cash after loan plus residual income).
 - Each month, pay 25204.60 DKK in loan payments (increases after interest-only period)!
 - Each month, invest the residual household income.
-- Final net worth after 30 years: 60298168.67 DKK.
+- Final net worth after 30 years: 60707195.12 DKK.
 Saved plot to plots/home_financing.pdf.
 ```
 

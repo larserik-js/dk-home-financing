@@ -132,10 +132,10 @@ def test_above_the_cutoff_only_the_excess_is_at_the_high_rate() -> None:
 # HomeTaxes: over several years
 
 
-def test_each_year_is_taxed_on_the_home_value_at_its_end() -> None:
-    # Home values 10M, 10.7M, 11.449M at t = 0, 1, 2. Years 1 and 2 are
-    # taxed on the values at t = 1 and t = 2, not on the one at t = 0, so
-    # the payments over both years sum to the yearly taxes of those two.
+def test_each_year_is_taxed_on_the_home_value_at_its_start() -> None:
+    # Home values 10M, 10.7M, 11.449M at t = 0, 1, 2. Year 1 (months 1 to
+    # 12) is taxed on the value at t = 0 and year 2 (months 13 to 24) on
+    # the one at t = 1; the value at t = 2 is not taxed.
     home_values = HomeValues(
         n_years=2, home_price=1e7, home_appreciation_rate=0.07
     )
@@ -144,8 +144,12 @@ def test_each_year_is_taxed_on_the_home_value_at_its_end() -> None:
         home_values=home_values,
         national_home_price_growth_rate=0.0,
     )
-    expected = _yearly_home_tax(1.07e7) + _yearly_home_tax(1.1449e7)
-    assert home_taxes.values.sum() == pytest.approx(expected)
+    np.testing.assert_allclose(
+        home_taxes.values[1:13], _yearly_home_tax(1e7) / 12
+    )
+    np.testing.assert_allclose(
+        home_taxes.values[13:25], _yearly_home_tax(1.07e7) / 12
+    )
 
 
 def test_national_home_prices_do_not_matter_below_the_cutoff() -> None:
@@ -185,37 +189,21 @@ def test_home_taxes_are_spread_evenly_over_the_year() -> None:
     )
 
 
-def test_home_taxes_follow_the_home_value_at_year_end() -> None:
-    # HomeTaxes docstring: year 2's payments are months 13 to 24. They
-    # are 1/12 of the yearly tax on the value at t = 2, 10M * 1.07 ** 2.
+def test_ejendomsvaerdiskat_cutoff_grows_yearly_from_year_2() -> None:
+    # HomeTaxes docstring: the cutoff is the base cutoff in year 1 and then
+    # grows with national home prices once a year: cutoff, cutoff * 1.03,
+    # cutoff * 1.03 ** 2. The home value stays at 15M (taxable property
+    # 9.6M, above all three cutoffs) while the cutoff grows.
     home_values = HomeValues(
-        n_years=2, home_price=1e7, home_appreciation_rate=0.07
+        n_years=3, home_price=1.5e7, home_appreciation_rate=0.0
     )
     home_taxes = HomeTaxes(
-        n_years=2,
-        home_values=home_values,
-        national_home_price_growth_rate=0.0,
-    )
-    np.testing.assert_allclose(
-        home_taxes.values[13:25], _yearly_home_tax(1.1449e7) / 12
-    )
-
-
-def test_ejendomsvaerdiskat_cutoff_grows_with_national_home_prices() -> None:
-    # HomeTaxes docstring: year k uses the cutoff grown to t = k,
-    # cutoff * 1.03 ** k (Config: grows once a year with national home
-    # prices). The home value stays at 15M (taxable property 9.6M, above
-    # the cutoff) while the cutoff grows.
-    home_values = HomeValues(
-        n_years=2, home_price=1.5e7, home_appreciation_rate=0.0
-    )
-    home_taxes = HomeTaxes(
-        n_years=2,
+        n_years=3,
         home_values=home_values,
         national_home_price_growth_rate=0.03,
     )
-    for year in [1, 2]:
-        cutoff = tax.EJENDOMSVAERDISKAT_CUTOFF * 1.03**year
+    base = tax.EJENDOMSVAERDISKAT_CUTOFF
+    for year, cutoff in [(1, base), (2, base * 1.03), (3, base * 1.03**2)]:
         months = home_taxes.values[12 * year - 11 : 12 * year + 1]
         np.testing.assert_allclose(
             months, _yearly_home_tax(1.5e7, cutoff) / 12

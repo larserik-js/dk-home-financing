@@ -30,10 +30,18 @@ class HomeValues(YearlySequence):
 class HomeTaxes(MonthlySequence):
     """Monthly ejendomsværdiskat and grundskyld, as positive amounts.
 
-    Year k is taxed on the home value at its end, t = k, in 12 equal
-    payments in months 12 * (k - 1) + 1 to 12 * k, that is at t in
-    (k - 1, k]; t = 0 holds 0. The ejendomsværdiskat cutoff of year k is
-    the base cutoff grown with national home prices to t = k.
+    Year k is taxed on the home value at its start, t = k - 1, in 12
+    equal payments in months 12 * (k - 1) + 1 to 12 * k, that is at t in
+    (k - 1, k]; t = 0 holds 0. The law uses the assessment for the year
+    before the tax year (ejendomsskatteloven § 13, stk. 2, and § 17,
+    stk. 2, lov nr. 678 af 2023,
+    https://www.retsinformation.dk/eli/lta/2023/678), which for year 1
+    is from before the purchase; the value at the start is the closest
+    one modeled.
+
+    The ejendomsværdiskat cutoff is per home. It is the base cutoff in
+    year 1 and then grows with national home prices once a year.
+
     Assumed, without a source: the public assessment is 80 % of the
     home value and the land value 60 % of the assessment. Both are taxed
     on 80 % of their value: forsigtighedsprincippet's 20 % reduction
@@ -48,13 +56,12 @@ class HomeTaxes(MonthlySequence):
         national_home_price_growth_rate: float,
     ) -> None:
         super().__init__(n_years)
-        self._home_vals = home_values.values
-        # Same time points as the home values: the base cutoff is the
-        # value at t = 0, and year k is taxed with the cutoff at its end.
+        # One value per year: the home value at the year's start.
+        self._home_vals = home_values.values[:-1]
         self._ejendomsvaerdiskat_cutoff_vals = index_amounts(
             tax.EJENDOMSVAERDISKAT_CUTOFF,
             national_home_price_growth_rate,
-            n_years + 1,
+            n_years,
         )
         self._public_assessment_vals = self._get_public_assessment_vals()
         self._land_vals = self._get_land_vals()
@@ -92,5 +99,7 @@ class HomeTaxes(MonthlySequence):
         )
         land_value_taxes = tax.GRUNDSKYLD * self._taxable_land_vals
         yearly_taxes = property_value_taxes + land_value_taxes
-        monthly_taxes = self._yearly_to_monthly(yearly_taxes)
+        monthly_taxes = self._yearly_to_monthly(
+            self._prepend_zero(yearly_taxes)
+        )
         return monthly_taxes

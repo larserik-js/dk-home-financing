@@ -404,9 +404,9 @@ def test_the_heatmap_states_the_highest_net_worth(at: AppTest) -> None:
 def test_the_heatmap_shows_the_net_worth_at_the_best_ratio(
     at: AppTest,
 ) -> None:
-    at.slider(key="price_range").set_value((10.0, 11.0))
+    at.slider(key="price_range").set_value((10.5, 11.5))
     at.slider(key="rate_range").set_value((4.0, 6.0)).run()
-    grid = _grid(np.arange(20, 23), np.arange(4, 7))
+    grid = _grid(np.arange(21, 24), np.arange(4, 7))
     # The ranges hold blank cells, too.
     assert grid["final_net_worth"].isna().any()
     assert grid["final_net_worth"].notna().any()
@@ -414,7 +414,7 @@ def test_the_heatmap_shows_the_net_worth_at_the_best_ratio(
     chart = at.get("plotly_chart")[0]
     heatmap = json.loads(chart.proto.spec)["data"][0]
     np.testing.assert_allclose(_array(heatmap["x"]), [4.0, 5.0, 6.0])
-    np.testing.assert_allclose(_array(heatmap["y"]), [10.0, 10.5, 11.0])
+    np.testing.assert_allclose(_array(heatmap["y"]), [10.5, 11.0, 11.5])
 
     # Rows: prices; columns: rates.
     def pivot(column: str) -> np.ndarray:
@@ -467,9 +467,9 @@ def _hover_field(trace: dict[str, Any], label: str) -> np.ndarray:
 
 
 def test_hovering_a_cell_shows_its_values_and_status(at: AppTest) -> None:
-    at.slider(key="price_range").set_value((10.5, 11.0))
+    at.slider(key="price_range").set_value((11.0, 11.5))
     at.slider(key="rate_range").set_value((4.0, 5.0)).run()
-    grid = _grid(np.arange(21, 23), np.arange(4, 6))
+    grid = _grid(np.arange(22, 24), np.arange(4, 6))
     # An OK cell and a blank one.
     assert set(grid["status"]) == {Status.OK, Status.SHORTFALL}
     chart = at.get("plotly_chart")[0]
