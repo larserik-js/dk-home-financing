@@ -1,9 +1,10 @@
 """Danish tax rates and the two-bracket tax.
 
 Rates are those of 2026; municipal rates are those of Copenhagen. The
-comments name the law or source of each figure. Amounts are per person;
-callers multiply by the number of adults (ADR 0003) and index the
-cutoffs (ADR 0004).
+comments name the law or source of each figure. Amounts are per person,
+and callers multiply them by the number of adults (ADR 0003), except the
+ejendomsværdiskat cutoff, which is per home. Callers index the cutoffs
+(ADR 0004).
 """
 
 import numpy as np
@@ -28,12 +29,13 @@ EQUITY_TAX_CUTOFF = 79_400
 
 GRUNDSKYLD = 0.0051  # For Copenhagen (2026)
 
-# 2024 tax reform
+# Ejendomsskatteloven § 22 (lov nr. 678 af 2023,
+# https://www.retsinformation.dk/eli/lta/2023/678)
 EJENDOMSVAERDISKAT_LOW = 0.0051
 EJENDOMSVAERDISKAT_HIGH = 0.014
-# 9.2M at 2024 level, adjusted by a national home value index (reportedly
-# every second year, ESL § 22; unverified). 2026-2027 value per Nordea and
-# lex.dk; no official publication found. The model indexes it yearly by
+# Per home, not per owner. 9.2M at 2024 level, adjusted every second year
+# by a national home value index (same section). 2026-2027 value per Nordea
+# and lex.dk; no official publication found. The model indexes it yearly by
 # Config.national_home_price_growth_rate.
 EJENDOMSVAERDISKAT_CUTOFF = 9_007_000
 
