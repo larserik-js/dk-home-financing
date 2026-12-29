@@ -49,10 +49,13 @@ class PointSequence(ABC):
         """Spread yearly totals evenly over each year's months.
 
         `yearly_values` holds one value per yearly time point,
-        `n_years + 1`; the value at t = 0 is ignored. Returns
-        `12 * n_years + 1` values: 0 at t = 0, then 1/12 of year k's
-        total in each of its 12 months (t in (k - 1, k]).
+        `n_years + 1`; an empty array raises ValueError. The value at
+        t = 0 is ignored. Returns `12 * n_years + 1` values: 0 at t = 0,
+        then 1/12 of year k's total in each of its 12 months (t in
+        (k - 1, k]).
         """
+        if len(yearly_values) == 0:
+            raise ValueError("Length of yearly_values must be n_years + 1")
         monthly_values = (1 / 12) * np.ones((12, 1)) * yearly_values[1:]
         monthly_values = monthly_values.flatten(order="F")
         monthly_values = self._prepend_zero(monthly_values)

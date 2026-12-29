@@ -267,6 +267,12 @@ def test_yearly_to_monthly_of_zero_years_is_a_single_zero() -> None:
     np.testing.assert_allclose(monthly, [0.0])
 
 
+def test_yearly_to_monthly_rejects_empty_values() -> None:
+    # Even zero years has 0 + 1 = 1 value, so empty is no valid length.
+    with pytest.raises(ValueError, match=r"n_years \+ 1"):
+        _any_sequence()._yearly_to_monthly(np.array([]))
+
+
 def test_spreading_then_summing_returns_the_yearly_totals() -> None:
     # Each year's 12 months of total / 12 sum back to the total; t = 0
     # becomes 0 because both conversions ignore it.
