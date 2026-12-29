@@ -2,6 +2,9 @@
 
 Each grid varies some `Config` fields and takes the rest from a base
 scenario. The result is a table with one row per scenario.
+
+Each scenario is validated like any `Config`: a value outside its field's
+range raises `pydantic.ValidationError`.
 """
 
 import math
@@ -33,7 +36,11 @@ class Status(StrEnum):
 
 
 def final_outcome(cfg: Config) -> tuple[float, Status]:
-    """The final net worth (NaN if the purchase is not possible)."""
+    """The final net worth (NaN if the purchase is not possible).
+
+    The realkredit limit is checked first: a loan above it gives
+    ABOVE_LTV_LIMIT, also when the cash would not cover the purchase.
+    """
     max_loan = MAX_LOAN_TO_VALUE_RATIO * cfg.home_price
     if cfg.loan_amount > max_loan and not math.isclose(
         cfg.loan_amount, max_loan
@@ -57,7 +64,8 @@ def price_appreciation_grid(
     The loan stays at `base.loan_amount`: it is set by the household's
     finances, not by the price. Returns one row per combination, with
     the columns home_price, home_appreciation_rate, final_net_worth and
-    status.
+    status. The rows follow the given order of the prices and, within
+    each price, of the rates.
     """
     base_fields = base.model_dump()
     rows = []
@@ -99,9 +107,9 @@ def loan_to_value_curve(base: Config, step: float = 0.01) -> pd.DataFrame:
 
     The ratios are the multiples of `step` from 0 up to
     `max_loan_to_value_ratio`, plus that maximum itself (the household's
-    full loan); the loan is the ratio times the home price. Returns one
-    row per ratio, with the columns loan_to_value_ratio, loan_amount,
-    final_net_worth and status.
+    full loan); the loan is the ratio times the home price. `step` must be
+    positive. Returns one row per ratio, in increasing order, with the
+    columns loan_to_value_ratio, loan_amount, final_net_worth and status.
     """
     base_fields = base.model_dump()
     max_ratio = max_loan_to_value_ratio(base)
@@ -137,7 +145,8 @@ def best_ratio_grid(
     too rough to compare). Returns one row per combination, with the
     columns home_price, home_appreciation_rate, best_loan_to_value_ratio,
     final_net_worth and status: OK if a ratio was found; otherwise NaN,
-    with SHORTFALL if some ratio is affordable, else UNAFFORDABLE.
+    with SHORTFALL if some ratio is affordable, else UNAFFORDABLE. The
+    rows are ordered as in `price_appreciation_grid`.
     """
     base_fields = base.model_dump()
     rows = []

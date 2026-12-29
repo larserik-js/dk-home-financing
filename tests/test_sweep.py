@@ -76,6 +76,16 @@ def test_a_loan_above_80_percent_of_the_price_is_not_possible() -> None:
     assert np.isnan(value)
 
 
+def test_the_realkredit_limit_is_checked_before_the_cash() -> None:
+    # 5M / 6M = 83 %, and 0.5M of cash does not cover the 1M down payment:
+    # both stop the purchase, and the limit is reported.
+    value, status = final_outcome(
+        Config(home_price=6e6, loan_amount=5e6, init_cash=0.5e6)
+    )
+    assert status == Status.ABOVE_LTV_LIMIT
+    assert np.isnan(value)
+
+
 def test_a_loan_of_exactly_80_percent_of_the_price_is_possible() -> None:
     # 4M / 5M = 80 %: "may not exceed" allows the limit itself.
     _, status = final_outcome(Config(home_price=5e6, loan_amount=4e6))
@@ -108,22 +118,20 @@ def test_grid_has_the_stated_columns() -> None:
     assert list(df.columns) == GRID_COLUMNS
 
 
-def test_grid_has_one_row_per_price_and_rate() -> None:
-    prices = [8e6, 10e6]
-    rates = [0.03, 0.05, 0.07]
-    df = price_appreciation_grid(Config(), prices, rates)
-    pairs = zip(df["home_price"], df["home_appreciation_rate"])
-    assert sorted(pairs) == sorted((p, r) for p in prices for r in rates)
-
-
-def test_grid_rows_vary_the_rate_fastest() -> None:
-    # Spec missing: the row order. This test stays until the docstring
-    # states it, and is replaced then.
-    prices = [8e6, 10e6]
-    rates = [0.03, 0.05, 0.07]
-    df = price_appreciation_grid(Config(), prices, rates)
-    pairs = list(zip(df["home_price"], df["home_appreciation_rate"]))
-    assert pairs == [(p, r) for p in prices for r in rates]
+def test_grid_rows_follow_the_given_prices_then_the_given_rates() -> None:
+    # Unsorted inputs: the rows keep the given order.
+    df = price_appreciation_grid(Config(), [10e6, 8e6], [0.05, 0.03, 0.07])
+    np.testing.assert_allclose(
+        df[["home_price", "home_appreciation_rate"]],
+        [
+            (10e6, 0.05),
+            (10e6, 0.03),
+            (10e6, 0.07),
+            (8e6, 0.05),
+            (8e6, 0.03),
+            (8e6, 0.07),
+        ],
+    )
 
 
 def test_grid_of_no_prices_is_an_empty_table_with_the_columns() -> None:
@@ -160,10 +168,8 @@ def test_grid_marks_cells_the_household_cannot_buy() -> None:
     }
 
 
-def test_grid_rejects_values_out_of_a_fields_range() -> None:
-    # Spec missing: sweeps validate their cells like Config (Config: values
-    # out of range raise ValidationError). This test stays until the
-    # module docstring states it, and is replaced then.
+def test_grid_rejects_a_value_out_of_its_fields_range() -> None:
+    # Config: the home price must be above 0.
     with pytest.raises(ValidationError):
         price_appreciation_grid(Config(), [0.0], [0.05])
 
@@ -277,12 +283,22 @@ def test_best_ratio_grid_has_the_stated_columns() -> None:
     assert list(grid.columns) == BEST_RATIO_COLUMNS
 
 
-def test_best_ratio_grid_has_one_row_per_price_and_rate() -> None:
-    prices = [8e6, 10e6]
-    rates = [0.03, 0.05]
-    grid = best_ratio_grid(Config(), prices, rates, step=0.25)
-    pairs = zip(grid["home_price"], grid["home_appreciation_rate"])
-    assert sorted(pairs) == sorted((p, r) for p in prices for r in rates)
+def test_best_ratio_grid_rows_follow_the_given_prices_then_rates() -> None:
+    # Unsorted inputs: the rows keep the given order.
+    grid = best_ratio_grid(
+        Config(), [10e6, 8e6], [0.05, 0.03, 0.07], step=0.25
+    )
+    np.testing.assert_allclose(
+        grid[["home_price", "home_appreciation_rate"]],
+        [
+            (10e6, 0.05),
+            (10e6, 0.03),
+            (10e6, 0.07),
+            (8e6, 0.05),
+            (8e6, 0.03),
+            (8e6, 0.07),
+        ],
+    )
 
 
 def test_best_ratio_grid_of_no_prices_is_an_empty_table_with_the_columns() -> (
@@ -291,6 +307,12 @@ def test_best_ratio_grid_of_no_prices_is_an_empty_table_with_the_columns() -> (
     grid = best_ratio_grid(Config(), [], [0.05])
     assert len(grid) == 0
     assert list(grid.columns) == BEST_RATIO_COLUMNS
+
+
+def test_best_ratio_grid_rejects_a_value_out_of_its_fields_range() -> None:
+    # Config: the home price must be above 0.
+    with pytest.raises(ValidationError):
+        best_ratio_grid(Config(), [0.0], [0.05])
 
 
 def test_best_ratio_is_the_best_ok_point_of_the_cells_curve() -> None:
