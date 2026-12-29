@@ -78,4 +78,4 @@ to `outputs/`:
 ## Meta
 Lars Erik J. Skjegstad - lars_erik_skjegstad@hotmail.com
 
-This repository exists for demonstration purposes only, and thus does not come with a license.
+Licensed under the [MIT License](LICENSE).

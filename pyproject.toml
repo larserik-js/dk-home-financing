@@ -3,6 +3,8 @@ name = "dk-home-financing"
 version = "0.4.0"
 description = "Danish home financing (realkredit) calculations and tools."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "bs4>=0.0.2",
@@ -25,7 +27,7 @@ app = [
 ]
 
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.ruff]
