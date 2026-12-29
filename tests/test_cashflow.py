@@ -243,3 +243,26 @@ def test_extra_interest_deduction_applies_only_up_to_the_limit(
     deductions = _deductions(np.full(12, 20_000.0), n_adults)
     expected_yearly = RATE_ABOVE * 240_000 + 0.08 * LIMIT * n_adults
     np.testing.assert_allclose(deductions, expected_yearly / 12)
+
+
+def test_each_years_deduction_follows_that_years_interest() -> None:
+    # MonthlyFunds docstring: year k's deduction is computed on year k's
+    # interest and paid in 12 equal parts over the same months. The
+    # interest falls every half-year, but the deduction only every year.
+    # One adult; the interest is above the 50,000 limit in years 1 and 2
+    # and below it in year 3:
+    # Year 1: 6 * 10,000 + 6 * 6,000 = 96,000, so 0.3139 * 50,000 +
+    #         0.2339 * 46,000 = 26,454.4.
+    # Year 2: 6 * 6,000 + 6 * 4,000 = 60,000, so 0.3139 * 50,000 +
+    #         0.2339 * 10,000 = 18,034.
+    # Year 3: 6 * 3,000 + 6 * 1,000 = 24,000, so 0.3139 * 24,000 = 7,533.6.
+    half_years = [10_000.0, 6_000.0, 6_000.0, 4_000.0, 3_000.0, 1_000.0]
+    deductions = _deductions(np.repeat(half_years, 6))
+    expected_yearly = np.array(
+        [
+            RATE_BELOW * 50_000 + RATE_ABOVE * 46_000,
+            RATE_BELOW * 50_000 + RATE_ABOVE * 10_000,
+            RATE_BELOW * 24_000,
+        ]
+    )
+    np.testing.assert_allclose(deductions, np.repeat(expected_yearly / 12, 12))
