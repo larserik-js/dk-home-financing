@@ -1,3 +1,4 @@
+import re
 import sys
 from pathlib import Path
 
@@ -197,14 +198,18 @@ def test_main_reads_the_command_line_by_default(
     assert cli.main() == 1
 
 
-def test_unaffordable_scenario_exits_with_a_message(
+def test_unaffordable_scenario_only_prints_the_reason_to_stderr(
+    in_tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # Exit code 1: main's docstring. The message is not specified (spec
-    # gap); this check is replaced once it is.
     # No cash cannot cover the default down payment of 1e7 - 5e6 DKK.
     assert cli.main(["--cash", "0"]) == 1
-    assert "Not affordable" in capsys.readouterr().err
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert len(err.splitlines()) == 1
+    assert "Not affordable" in err
+    assert "cash does not cover the down payment and fees" in err
+    assert not (in_tmp_path / "home_financing.pdf").exists()
 
 
 def test_summary_states_the_inputs_and_the_down_payment(
@@ -258,6 +263,56 @@ def test_summary_states_the_key_figures_with_two_decimals(
         f"- Final net worth after 30 years: {results.final_net_worth:.2f}"
         " DKK." in lines
     )
+
+
+# Interest only in year 1 (months 1-12), repayment from month 13. With no
+# growth, the rough monthly funds in DKK are, before and after:
+# 42,000 income - 20,000 expenses - 18,800 interest - 4,400 home taxes
+# + 5,100 deduction = +3,900, and with an annuity of about 26,100 instead
+# of the interest -3,400.
+_SHORTFALL_FROM_MONTH_13 = (
+    "--income 42000 --interest-only 1 --wage-growth 0 --inflation 0"
+    " --appreciation 0 --national-price-growth 0"
+).split()
+
+
+@pytest.mark.parametrize(
+    ("argv", "month", "year"),
+    [
+        # No income: negative from the first month.
+        pytest.param(["--income", "0"], 1, 1, id="month 1 is in year 1"),
+        pytest.param(
+            _SHORTFALL_FROM_MONTH_13, 13, 2, id="month 13 is in year 2"
+        ),
+    ],
+)
+def test_key_figures_end_with_a_warning_naming_the_first_shortfall(
+    argv: list[str],
+    month: int,
+    year: int,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert cli.main(argv) == 0
+    # The last line is the path of the saved plot.
+    *_, warning, _ = capsys.readouterr().out.splitlines()
+    assert "warning" in warning.lower()
+    assert re.search(rf"\bmonth {month}\b", warning)
+    assert re.search(rf"\byear {year}\b", warning)
+
+
+def test_plot_is_saved_despite_a_shortfall(in_tmp_path: Path) -> None:
+    assert cli.main(["--income", "0"]) == 0
+    assert (in_tmp_path / "home_financing.pdf").is_file()
+
+
+def test_no_warning_without_a_shortfall(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # An income of 200,000 DKK a month is far above the expenses, loan
+    # payment and home taxes (about 50,000 in year 1) in every year.
+    assert cli.main(["--income", "200000"]) == 0
+    out, err = capsys.readouterr()
+    assert "warning" not in (out + err).lower()
 
 
 def test_plot_is_saved_in_the_current_folder_by_default(

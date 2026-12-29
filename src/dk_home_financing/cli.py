@@ -1,4 +1,9 @@
-"""Command-line interface: `homefin`."""
+"""Command-line interface: `homefin`.
+
+Every `Config` field is an option. `--help` shows each field's description
+and default: rates in percent (7%), whole amounts without decimals
+(10000000).
+"""
 
 import argparse
 import sys
@@ -161,6 +166,13 @@ def _print_info(cfg: Cfg, results: scenario.Results) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """Run one scenario: print its key figures and save its plot.
+
+    If the monthly funds go negative, the key figures end with a warning
+    that names the first such month and its year, both counted from 1
+    (month 13 is in year 2). The plot is still saved.
+
+    If the cash does not cover the down payment and fees, print only a
+    "Not affordable" message with that reason to stderr, and save no plot.
 
     `argv` defaults to the command line. Return the exit code: 1 if the
     home is not affordable, else 0. Invalid options exit with code 2.
