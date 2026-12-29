@@ -31,7 +31,7 @@ assumptions.
 - Ranges for home prices and appreciation rates, set with sliders.
 - One cell per price and rate, colored by the final net worth at the
   cell's best loan-to-value ratio, which is the cell's text. Cells where
-  no ratio is possible stay blank.
+  no ratio is possible without a monthly shortfall stay blank.
 - The highest net worth for each appreciation rate is marked, and the
   overall best cell is stated as metrics (net worth, price, appreciation,
   ratio).
@@ -47,6 +47,18 @@ assumptions.
 - Net worth per loan-to-value ratio, from 0 to 80 %, with the best
   ratio, ratios with a monthly shortfall, and impossible ratios (cash too
   low, above the max loan amount) told apart.
+
+### Empty states
+- The ranges hold no cell: only a warning that states how far apart the
+  cells are; no heatmap, hint or scenario.
+- Every cell in the ranges is blank: a warning, and the heatmap without
+  the best-cell metrics.
+- No cell clicked yet, or the clicked cell is outside the ranges: a hint
+  to click a cell, and no scenario. The clicked cell's scenario returns
+  when the ranges include it again.
+- A blank cell is clicked: a message that no ratio is possible without a
+  shortfall, and only the net worth per loan-to-value ratio, with no best
+  ratio marked.
 
 ### Quality
 - The heatmap appears within about a second at the default ranges;

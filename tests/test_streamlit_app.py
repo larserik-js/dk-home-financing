@@ -152,14 +152,18 @@ def _click(at: AppTest, price: float, rate: float) -> None:
     at.run()
 
 
-def test_the_heatmap_asks_for_a_click(at: AppTest) -> None:
-    # Spec missing: the PRD does not state the app's empty states. This
-    # test is replaced once it does.
-    assert [info.value for info in at.info] == [
-        "Click a cell to see its scenario."
-    ]
-    # Only the heatmap.
+def _assert_only_a_hint_to_click(at: AppTest) -> None:
+    """The heatmap with a hint below it, and no scenario."""
+    (hint,) = at.info
+    assert "click a cell" in hint.value.lower()
+    assert not at.main.subheader
     assert len(at.get("plotly_chart")) == 1
+
+
+def test_without_a_clicked_cell_a_hint_replaces_the_scenario(
+    at: AppTest,
+) -> None:
+    _assert_only_a_hint_to_click(at)
 
 
 def test_a_clicked_cell_shows_its_scenario(at: AppTest) -> None:
@@ -210,15 +214,6 @@ def test_each_chart_of_a_clicked_cell_has_a_heading(at: AppTest) -> None:
     ]
 
 
-def test_a_blank_cell_has_only_the_curve_heading(at: AppTest) -> None:
-    # Spec missing: the PRD does not state the app's empty states. This
-    # test is replaced once it does.
-    _click(at, 13.0, 5.0)
-    assert [markdown.value for markdown in at.markdown] == [
-        "##### Net worth per loan-to-value ratio"
-    ]
-
-
 def test_the_scenario_values_stand_out_the_net_worth(at: AppTest) -> None:
     _click(at, 7.0, 5.0)
     ratio = _grid(np.array([14]), np.array([5]))[
@@ -257,27 +252,37 @@ def test_the_scenario_values_stand_out_the_net_worth(at: AppTest) -> None:
     assert not sizes[:-1].any()
 
 
-def test_a_clicked_blank_cell_shows_only_its_curve(at: AppTest) -> None:
-    # Spec missing: the PRD does not state the app's empty states. This
-    # test is replaced once it does.
-    # At 13M, the cash covers only ratios of 65 % and up, and these all
-    # have shortfalls.
+def test_a_clicked_blank_cell_shows_a_message_and_only_its_curve(
+    at: AppTest,
+) -> None:
+    # At 13M, some ratios are affordable, but all of them have shortfalls.
+    status = _grid(np.array([26]), np.array([5]))["status"].iloc[0]
+    assert status == Status.SHORTFALL
     _click(at, 13.0, 5.0)
-    assert [info.value for info in at.info] == [
-        "This cell has no loan-to-value ratio without a shortfall."
+    messages = [element.value for element in [*at.info, *at.warning]]
+    assert any("without a shortfall" in message for message in messages)
+    assert [markdown.value for markdown in at.markdown] == [
+        "##### Net worth per loan-to-value ratio"
     ]
-    # The heatmap and the curve, no scenario values.
+    # Only the heatmap's metrics, and the heatmap and the curve.
+    assert len(at.metric) == 4
     assert len(at.get("plotly_chart")) == 2
 
 
-def test_a_click_outside_the_ranges_is_ignored(at: AppTest) -> None:
-    # Spec missing: the PRD does not state the app's empty states. This
-    # test is replaced once it does.
+def test_the_curve_of_a_blank_cell_marks_no_best_ratio(at: AppTest) -> None:
+    _click(at, 13.0, 5.0)
+    # A cell with a best ratio has a fourth trace, the star.
+    _, ok_points, shortfall_points = _curve(at)["data"]
+    assert _array(ok_points["x"]).size == 0
+    assert _array(shortfall_points["x"]).size > 0
+
+
+def test_a_clicked_cell_outside_the_ranges_gives_only_the_hint(
+    at: AppTest,
+) -> None:
     _click(at, 7.0, 5.0)
     at.slider(key="rate_range").set_value((2.0, 4.0)).run()
-    assert [info.value for info in at.info] == [
-        "Click a cell to see its scenario."
-    ]
+    _assert_only_a_hint_to_click(at)
 
 
 def _clear_selection(at: AppTest) -> None:
@@ -528,28 +533,32 @@ def test_the_heatmap_calculates_only_new_cells(
     assert len(at.get("plotly_chart")) == 1
 
 
-def test_the_heatmap_warns_when_the_ranges_hold_no_cell(
+def test_ranges_without_a_cell_give_a_warning_and_no_heatmap(
     at: AppTest,
 ) -> None:
-    # Spec missing: the PRD does not state the app's empty states. This
-    # test is replaced once it does.
     at.slider(key="price_range").set_value((6.1, 6.4)).run()
-    assert [warning.value for warning in at.warning] == [
-        "The ranges hold no grid cell: the cells are 0.5M DKK and"
-        " 1%/year apart."
-    ]
+    (warning,) = at.warning
+    # How far apart the cells are.
+    assert "0.5M DKK" in warning.value
+    assert "1%/year" in warning.value
     assert not at.get("plotly_chart")
+    assert not at.info
+    assert not at.main.subheader
 
 
-def test_the_heatmap_warns_when_nothing_is_possible(at: AppTest) -> None:
-    # Spec missing: the PRD does not state the app's empty states. This
-    # test is replaced once it does.
-    # The loan is at most 5M, so the cash cannot cover these homes.
+def test_only_blank_cells_give_a_warning_and_a_heatmap_without_metrics(
+    at: AppTest,
+) -> None:
+    # The loan is at most 80 % of the price, so even the cheapest home
+    # needs a down payment of 5M. The fees of its 20M loan (about 0.2M)
+    # bring that above the 5.1M of cash.
     at.slider(key="price_range").set_value((25.0, 30.0)).run()
-    assert [warning.value for warning in at.warning] == [
-        "No combination in these ranges has a ratio without a shortfall."
-    ]
+    assert len(at.warning) == 1
     assert not at.metric
+    (chart,) = at.get("plotly_chart")
+    heatmap = json.loads(chart.proto.spec)["data"][0]
+    assert heatmap["type"] == "heatmap"
+    assert np.isnan(_array(heatmap["z"]).astype(float)).all()
 
 
 def _curve(at: AppTest) -> dict[str, Any]:
@@ -639,22 +648,6 @@ def test_the_loan_to_value_curve_marks_shortfalls(at: AppTest) -> None:
     # Hollow orange circles, as the caption says.
     assert shortfall_points["marker"]["symbol"] == "circle-open"
     assert "orange" in shortfall_points["marker"]["color"]
-
-
-def test_the_loan_to_value_curve_warns_without_an_ok_ratio(
-    at: AppTest,
-) -> None:
-    # Spec missing: the PRD does not state the app's empty states. This
-    # test is replaced once it does.
-    # Income too low to cover any payment: every ratio has a shortfall.
-    at.number_input(key="init_net_monthly_income").set_value(0).run()
-    _click(at, 7.0, 5.0)
-    assert [warning.value for warning in at.warning] == [
-        "No combination in these ranges has a ratio without a shortfall.",
-        "No loan-to-value ratio is possible without a shortfall.",
-    ]
-    assert not at.metric
-    assert len(at.get("plotly_chart")) == 2
 
 
 def _array(value: Any) -> np.ndarray:
