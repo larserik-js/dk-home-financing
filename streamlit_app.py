@@ -650,9 +650,7 @@ def _show_loan_to_value(cfg: Config, cap_loan: bool) -> None:
         )
 
     # Shortfall values are too rough to compare, as in best_ratio_grid.
-    if ok.empty:
-        st.warning("No loan-to-value ratio is possible without a shortfall.")
-    else:
+    if not ok.empty:
         best = ok.loc[ok["final_net_worth"].idxmax()]
         fig.add_trace(
             go.Scatter(

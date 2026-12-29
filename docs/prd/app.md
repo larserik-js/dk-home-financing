@@ -56,7 +56,7 @@ assumptions.
 - No cell clicked yet, or the clicked cell is outside the ranges: a hint
   to click a cell, and no scenario. The clicked cell's scenario returns
   when the ranges include it again.
-- A blank cell is clicked: a message that no ratio is possible without a
+- A blank cell is clicked: one message that no ratio is possible without a
   shortfall, and only the net worth per loan-to-value ratio, with no best
   ratio marked.
 

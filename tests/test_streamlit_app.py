@@ -259,8 +259,8 @@ def test_a_clicked_blank_cell_shows_a_message_and_only_its_curve(
     status = _grid(np.array([26]), np.array([5]))["status"].iloc[0]
     assert status == Status.SHORTFALL
     _click(at, 13.0, 5.0)
-    messages = [element.value for element in [*at.info, *at.warning]]
-    assert any("without a shortfall" in message for message in messages)
+    (message,) = [e.value for e in at.info] + [e.value for e in at.warning]
+    assert "without a shortfall" in message
     assert [markdown.value for markdown in at.markdown] == [
         "##### Net worth per loan-to-value ratio"
     ]
