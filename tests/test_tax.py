@@ -97,23 +97,42 @@ def test_interest_deduction_is_8_points_higher_below_cutoff() -> None:
     assert difference == pytest.approx(0.08)
 
 
-# Figures without a cited source in the module. Kept until the sources are
-# cited (ROADMAP.md, Tax data); then replaced by tests against the cited
-# values.
+# Other 2026 figures (sources cited in the module)
 
 
-def test_equity_tax_with_real_rates() -> None:
-    # 100_000 DKK of gains: the first EQUITY_TAX_CUTOFF at the low rate,
-    # the rest at the high rate.
-    taxes = tax.calc_bracket_taxes(
-        cutoff=tax.EQUITY_TAX_CUTOFF,
-        low_rate=tax.EQUITY_TAX_RATE_LOW,
-        high_rate=tax.EQUITY_TAX_RATE_HIGH,
-        taxable_values=np.array([100_000.0]),
-    )
-    expected = 0.27 * 79_400 + 0.42 * (100_000 - 79_400)
-    assert taxes[0] == pytest.approx(expected)
+def test_interest_deduction_above_cutoff_is_copenhagen_kommuneskat() -> None:
+    # Danmarks Statistik, table PSKAT: 23.39 % in Copenhagen.
+    assert tax.INTEREST_DEDUCTION_RATE_ABOVE_CUTOFF == pytest.approx(0.2339)
 
 
-def test_capital_tax_rate_combines_bundskat_and_kommuneskat() -> None:
+def test_capital_tax_rate_is_bundskat_plus_kommuneskat() -> None:
+    # Skatteministeriet, personskatteloven rates: bundskat 12.01 %.
+    # Danmarks Statistik, table PSKAT: kommuneskat 23.39 % in Copenhagen.
     assert tax.CAPITAL_TAX_RATE == pytest.approx(0.1201 + 0.2339)
+
+
+def test_equity_tax_rates_are_27_and_42_percent() -> None:
+    # Skatteministeriet, personskatteloven rates: PSL § 8 a, stk. 1 and 2.
+    assert tax.EQUITY_TAX_RATE_LOW == pytest.approx(0.27)
+    assert tax.EQUITY_TAX_RATE_HIGH == pytest.approx(0.42)
+
+
+def test_equity_tax_cutoff_is_79_400_per_person() -> None:
+    # Skatteministeriet, personskatteloven rates: PSL § 8 a.
+    assert tax.EQUITY_TAX_CUTOFF == pytest.approx(79_400)
+
+
+def test_grundskyld_is_5_1_promille() -> None:
+    # Danmarks Statistik, table PSKAT: grundskyldspromille in Copenhagen.
+    assert tax.GRUNDSKYLD == pytest.approx(0.0051)
+
+
+def test_ejendomsvaerdiskat_rates_are_5_1_and_14_promille() -> None:
+    # Skatteministeriet, ejendomsskatteloven rates: ESL § 22, stk. 2.
+    assert tax.EJENDOMSVAERDISKAT_LOW == pytest.approx(0.0051)
+    assert tax.EJENDOMSVAERDISKAT_HIGH == pytest.approx(0.014)
+
+
+def test_ejendomsvaerdiskat_cutoff_is_9_007_000_per_home() -> None:
+    # Skatteministeriet, ejendomsskatteloven rates: ESL § 22, stk. 2.
+    assert tax.EJENDOMSVAERDISKAT_CUTOFF == pytest.approx(9_007_000)
