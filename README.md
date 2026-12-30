@@ -65,6 +65,19 @@ folder; it opens at http://localhost:8501:
 uv run streamlit run streamlit_app.py
 ```
 
+## Limitations
+The results are estimates, not financial advice. The main simplifications:
+- Growth, return and interest rates are constant for the whole period.
+- The realkredit loan, at most 80% of the home price, is the only loan;
+  there is no bank loan. It runs for all the years simulated, without
+  refinancing.
+- Loan fees and bidrag are typical values, not one lender's prices.
+- Tax rates are those of 2026, with Copenhagen's municipal rates. The
+  public assessment and land value are rough shares of the home value.
+- The costs of buying and selling, other than the loan fees, are left out,
+  and home maintenance counts only if included in the living expenses.
+- The final net worth is in future DKK, not adjusted for inflation.
+
 ## Meta
 Lars Erik J. Skjegstad - lars_erik_skjegstad@hotmail.com
 
