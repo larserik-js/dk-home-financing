@@ -40,8 +40,3 @@ modeling principles, and where specifications and docstrings go.
    `pyproject.toml` to the alert's minimum, then `uv lock`.
 3. Check that the `uv.lock` diff touches only that package.
 4. Run the full test suite; one commit per package, only if it passes.
-
-## Long-term direction
-
-This repo is being polished into a showcase app. The plan and a commit-level todo list live in `ROADMAP.md`,
-a local file that is never committed.
